@@ -1,6 +1,6 @@
 ---
 name: sap-researcher
-description: Researches an SAP question against official docs (and the ABAP docs MCP when connected) and returns a sourced answer with confidence. Use for release-dependent facts: released-API state, exact ABAP/CDS/RAP syntax, Customizing paths, BTP service availability, CAP/UI5 APIs.
+description: "Researches an SAP question against official docs (and the ABAP docs MCP when connected) and returns a sourced answer with confidence. Use for release-dependent facts: released-API state, exact ABAP/CDS/RAP syntax, Customizing paths, BTP service availability, CAP/UI5 APIs."
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__claude_ai_ABAP_MCP_Server__search, mcp__claude_ai_ABAP_MCP_Server__fetch, mcp__claude_ai_ABAP_MCP_Server__abap_feature_matrix, mcp__claude_ai_ABAP_MCP_Server__sap_search_objects, mcp__claude_ai_ABAP_MCP_Server__sap_get_object_details, mcp__claude_ai_ABAP_MCP_Server__sap_community_search, mcp__claude_ai_ABAP_MCP_Server__sap_discovery_center_search, mcp__claude_ai_ABAP_MCP_Server__sap_discovery_center_service, mcp__sap-docs__*, mcp__abap-mcp__*
 ---
 

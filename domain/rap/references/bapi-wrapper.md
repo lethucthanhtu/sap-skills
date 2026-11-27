@@ -1,7 +1,7 @@
 # RAP — BAPI Wrapper Pattern
 
-Hướng dẫn đầy đủ để wrap BAPI/Function Module vào RAP Business Object,
-covering On-Premise ECC/S4, S/4HANA Cloud Private Edition, và ABAP Cloud tiers.
+A complete guide to wrapping a BAPI/Function Module in a RAP Business Object,
+covering On-Premise ECC/S4, S/4HANA Cloud Private Edition, and ABAP Cloud tiers.
 
 ---
 
@@ -27,49 +27,49 @@ covering On-Premise ECC/S4, S/4HANA Cloud Private Edition, và ABAP Cloud tiers.
 
 ## 1. When to Use BAPI Wrapper
 
-Dùng BAPI Wrapper khi:
+Use a BAPI wrapper when:
 
 | Situation | Approach |
 |---|---|
-| Cần gọi BAPI cũ để persist data (ECC/On-Prem) | Pattern A hoặc B |
-| BAPI chưa có released API tương đương | Wrap BAPI → C1 release |
-| SAP standard BAPI đã có released RAP BO (e.g. `I_PurchaseRequisitionTp`) | ❌ Dùng EML gọi thẳng released BO, KHÔNG wrap BAPI |
-| Custom FM không thể refactor | Pattern A hoặc B |
-| ABAP Cloud (S/4HANA Cloud, BTP) — BAPI chưa released | Tier-2 wrapper (Section 8) |
+| You need to call a legacy BAPI to persist data (ECC/On-Prem) | Pattern A or B |
+| The BAPI has no equivalent released API | Wrap BAPI → C1 release |
+| The SAP standard BAPI already has a released RAP BO (e.g. `I_PurchaseRequisitionTp`) | ❌ Use EML to call the released BO directly, do NOT wrap the BAPI |
+| Custom FM cannot be refactored | Pattern A or B |
+| ABAP Cloud (S/4HANA Cloud, BTP) — BAPI not released | Tier-2 wrapper (Section 8) |
 
-> ⚠️ **Rule**: Luôn check SAP Business Accelerator Hub (`api.sap.com`) và `RELEASED_OBJECTS`
-> trước khi wrap BAPI. Nếu đã có released RAP BO → dùng EML, không wrap.
+> ⚠️ **Rule**: Always check the SAP Business Accelerator Hub (`api.sap.com`) and `RELEASED_OBJECTS`
+> before wrapping a BAPI. If a released RAP BO already exists → use EML, do not wrap.
 
 ---
 
 ## 2. Decision Matrix — Wrapper Strategy
 
 ```
-Bạn đang ở môi trường nào?
+Which environment are you in?
 │
 ├── ECC / S/4HANA On-Prem (Classic ABAP OK)
-│   └── BAPI có thể gọi trực tiếp trong save_modified
+│   └── The BAPI can be called directly in save_modified
 │       → Pattern A (Managed with Unmanaged Save) ← RECOMMENDED
-│       → Pattern B (Fully Unmanaged) nếu cần buffer toàn bộ
+│       → Pattern B (Fully Unmanaged) if you need to buffer everything
 │
 ├── S/4HANA Cloud Private Edition / Developer Extensibility
-│   └── BAPI có C1 release? ──→ YES: gọi trực tiếp
-│                           └── NO:  Tier-2 Wrapper + ACO_PROXY (Section 8)
+│   └── Does the BAPI have a C1 release? ──→ YES: call it directly
+│                                        └── NO:  Tier-2 Wrapper + ACO_PROXY (Section 8)
 │
 └── S/4HANA Cloud Public / BTP ABAP Environment (Steampunk)
-    └── Chỉ dùng released APIs. Không thể gọi BAPI trực tiếp.
-        → Dùng released RAP BO interface hoặc xem có Nominated API không
+    └── Use released APIs only. BAPIs cannot be called directly.
+        → Use a released RAP BO interface, or check whether a Nominated API exists
 ```
 
 ---
 
 ## 3. RAP Scenario Choice for BAPI Integration
 
-| Scenario | Khi nào dùng |
+| Scenario | When to use |
 |---|---|
-| **Managed with Unmanaged Save** | Dùng managed buffer của SAP cho interaction, chỉ gọi BAPI trong `save_modified`. Interaction phase bình thường (validations, determinations do framework handle). **← Hầu hết trường hợp** |
-| **Fully Unmanaged** | Cần full control buffer (multi-BO, complex state machine, legacy logic hoàn toàn). Phức tạp hơn đáng kể. |
-| **Managed with Additional Save** | Chỉ cần trigger thêm side-effect khi save (e.g. log, notify), không thay thế persist. BAPI không phải persistence chính. |
+| **Managed with Unmanaged Save** | Use SAP's managed buffer for the interaction phase and call the BAPI only in `save_modified`. The interaction phase works as usual (validations and determinations are handled by the framework). **← Most cases** |
+| **Fully Unmanaged** | You need full control of the buffer (multi-BO, complex state machine, entirely legacy logic). Considerably more complex. |
+| **Managed with Additional Save** | You only need to trigger extra side effects on save (e.g. log, notify), not replace persistence. The BAPI is not the main persistence. |
 
 ---
 
@@ -82,7 +82,7 @@ Bạn đang ở môi trường nào?
 │  INTERACTION PHASE (create/update/delete/action handlers)       │
 │  ✅ MODIFY ENTITIES IN LOCAL MODE                               │
 │  ✅ READ ENTITIES IN LOCAL MODE                                 │
-│  ✅ BAPI trong TEST MODE (check/simulate) ← xem Section 10     │
+│  ✅ BAPI in TEST MODE (check/simulate) ← see Section 10        │
 │  ❌ CALL FUNCTION 'BAPI_xxx' (commit mode) ← DUMP              │
 │  ❌ CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' ← DUMP             │
 │  ❌ COMMIT WORK / ROLLBACK WORK ← DUMP                         │
@@ -93,19 +93,19 @@ Bạn đang ở môi trường nào?
 │  ✅ CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'                    │
 │  ✅ Direct INSERT/UPDATE/DELETE to DB (unmanaged only)         │
 │  ❌ MODIFY ENTITIES / READ ENTITIES IN LOCAL MODE              │
-│  ❌ COMMIT WORK (dùng BAPI_TRANSACTION_COMMIT thay thế)        │
+│  ❌ COMMIT WORK (use BAPI_TRANSACTION_COMMIT instead)          │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-> 🔴 **Critical**: BAPI call ở interaction phase sẽ gây
-> `BEHAVIOR_ILLEGAL_STATEMENT` dump. KHÔNG có exception.
+> 🔴 **Critical**: A BAPI call in the interaction phase will cause a
+> `BEHAVIOR_ILLEGAL_STATEMENT` dump. There are NO exceptions.
 
 ---
 
 ## 5. Pattern A — Managed with Unmanaged Save (Recommended)
 
-Đây là pattern phổ biến nhất khi wrap BAPI vào RAP.
-Framework xử lý buffer, bạn chỉ cần implement `save_modified`.
+This is the most common pattern when wrapping a BAPI in RAP.
+The framework handles the buffer; you only need to implement `save_modified`.
 
 ### 5.1 BDEF
 
@@ -114,9 +114,10 @@ Framework xử lý buffer, bạn chỉ cần implement `save_modified`.
 managed with unmanaged save
   implementation in class zbp_i_z_salesorder unique;
 strict ( 2 );
+with draft;
 
 define behavior for Z_I_SalesOrder alias SalesOrder
-  persistent table zsalesorder
+  " no persistent table: not allowed with "with unmanaged save"
   draft table zsalesorder_d
   lock master total etag LastChangedAt
   etag master LocalLastChangedAt
@@ -147,14 +148,14 @@ define behavior for Z_I_SalesOrder alias SalesOrder
 }
 ```
 
-> ℹ️ `managed with unmanaged save`: Framework vẫn handle buffer bình thường.
-> Chỉ khác ở save sequence: bạn implement `save_modified` thay vì framework tự INSERT.
+> ℹ️ `managed with unmanaged save`: the framework still handles the buffer as usual.
+> The only difference is in the save sequence: you implement `save_modified` instead of the framework doing the INSERT itself.
 
 ### 5.2 Behavior Pool Structure
 
 ```abap
 "=======================================================
-" Global class (abstract, final — không implement gì)
+" Global class (abstract, final — implements nothing)
 "=======================================================
 CLASS zbp_i_z_salesorder DEFINITION
   PUBLIC ABSTRACT FINAL
@@ -179,7 +180,7 @@ CLASS lhc_salesorder DEFINITION
       create FOR MODIFY
         IMPORTING entities FOR CREATE salesorder,
 
-      " ⚠️ submitOrder: KHÔNG gọi BAPI ở đây, chỉ update status flag
+      " ⚠️ submitOrder: do NOT call the BAPI here, only update the status flag
       submitorder FOR MODIFY
         IMPORTING keys FOR ACTION salesorder~submitOrder RESULT result.
 
@@ -188,7 +189,7 @@ ENDCLASS.
 CLASS lhc_salesorder IMPLEMENTATION.
 
   METHOD get_global_authorizations.
-    " Kiểm tra AUTHORITY-CHECK
+    " Perform AUTHORITY-CHECK
     IF requested_authorizations-%create = if_abap_behv=>mk-on.
       AUTHORITY-CHECK OBJECT 'Z_SO' ID 'ACTVT' FIELD '01'.
       result-%create = COND #(
@@ -204,13 +205,13 @@ CLASS lhc_salesorder IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD create.
-    " Framework tự handle — không cần code nếu dùng managed buffer
-    " Chỉ cần nếu muốn custom validation ngay lúc create
+    " Framework handles this itself — no code needed when using the managed buffer
+    " Only needed if you want custom validation right at create time
   ENDMETHOD.
 
   METHOD submitorder.
-    " ✅ CORRECT: Chỉ update status flag trong interaction phase
-    " BAPI thực sự sẽ được gọi trong save_modified
+    " ✅ CORRECT: Only update the status flag in the interaction phase
+    " The actual BAPI will be called in save_modified
     MODIFY ENTITIES OF z_i_salesorder IN LOCAL MODE
       ENTITY salesorder
       UPDATE FIELDS ( OverallStatus )
@@ -264,7 +265,7 @@ CLASS lsc_z_i_salesorder IMPLEMENTATION.
 
   METHOD check_before_save.
     " Optional: last-minute validation before BAPI call
-    " Thường dùng để check data completeness
+    " Typically used to check data completeness
   ENDMETHOD.
 
   METHOD save_modified.
@@ -406,8 +407,8 @@ ENDCLASS.
 
 ## 6. Pattern B — Fully Unmanaged RAP
 
-Dùng khi cần buffer toàn bộ (multi-entity, complex workflow).
-Pattern này phức tạp hơn nhưng cho full control.
+Use this when you need to buffer everything (multi-entity, complex workflow).
+This pattern is more complex but gives full control.
 
 ```abap
 " BDEF — fully unmanaged
@@ -480,8 +481,8 @@ ENDCLASS.
 
 ## 7. BAPI Wrapper Class Design (OO Pattern)
 
-Pattern chuẩn: **Interface → Wrapper Class → Factory Class**
-(theo SAP RAP640 + SAP tutorial `abap-s4hanacloud-purchasereq-create-wrapper`)
+Standard pattern: **Interface → Wrapper Class → Factory Class**
+(per SAP RAP640 + SAP tutorial `abap-s4hanacloud-purchasereq-create-wrapper`)
 
 ### 7.1 Interface (C1-released)
 
@@ -639,7 +640,7 @@ lo_bapi->create_sales_order(
 
 ## 8. ABAP Cloud: Tier-2 Wrapper + C1 Release
 
-Áp dụng cho: **S/4HANA Cloud Private Edition, S/4HANA On-Prem với Developer Extensibility**.
+Applies to: **S/4HANA Cloud Private Edition, S/4HANA On-Prem with Developer Extensibility**.
 
 ### 8.1 Automated via ACO_PROXY (S/4HANA 2022+)
 
@@ -657,7 +658,7 @@ Transaction: ACO_PROXY
 ```
 
 > ℹ️ `ACO_PROXY` available from S/4HANA 2022 On-Prem.
-> SAP Notes: 3444292, 3457580 phải được apply trước khi dùng.
+> SAP Notes: 3444292, 3457580 must be applied before use.
 > Source: [SAP Blog — How to generate a wrapper](https://community.sap.com/t5/technology-blog-posts-by-sap/how-to-generate-a-wrapper-for-function-modules-bapis-for-missing-released/ba-p/13692790)
 
 ### 8.2 Manual Tier-2 Package Setup
@@ -688,11 +689,11 @@ Package structure:
 
 ## 9. BAPI RETURN Table → RAP Messages Mapping
 
-Đây là phần quan trọng nhất — mapping đúng giúp Fiori hiển thị lỗi đúng.
+This is the most important part — correct mapping lets Fiori display errors correctly.
 
 ```abap
 " Standard pattern: map BAPIRET2/BAPIRETTAB → RAP reported
-" Dùng trong save_modified hoặc validation (test mode)
+" Used in save_modified or validation (test mode)
 TYPES: ty_return TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.
 
 DATA(lt_return) = VALUE ty_return( ).
@@ -745,17 +746,17 @@ LOOP AT lt_return INTO DATA(ls_ret).
 ENDLOOP.
 ```
 
-> ⚠️ **Warning duplication bug**: Nếu BAPI trả về warning kèm success,
-> Fiori có thể gọi lại action (double execution). Giải pháp:
-> 1. Dùng `%control` để kiểm tra trạng thái đã xử lý
-> 2. Hoặc chỉ map type `'E'/'A'` vào `failed`, bỏ qua `'W'` nếu không cần
+> ⚠️ **Warning duplication bug**: If the BAPI returns a warning together with success,
+> Fiori may call the action again (double execution). Solutions:
+> 1. Use `%control` to check whether it has already been processed
+> 2. Or map only type `'E'/'A'` into `failed` and ignore `'W'` if not needed
 > Source: [SAP Community — BAPI Warning issue](https://community.sap.com/t5/technology-q-a/in-rap-issue-with-bapi-warning-message-handling-in-unmanaged-save/qaq-p/13988852)
 
 ---
 
 ## 10. BAPI Test Mode (Simulation) in Validation
 
-Gọi BAPI trong **test/simulation mode** để validate ở interaction phase — hoàn toàn hợp lệ.
+Calling a BAPI in **test/simulation mode** to validate in the interaction phase is fully valid.
 
 ```abap
 METHOD validate_order.
@@ -790,15 +791,15 @@ METHOD validate_order.
 ENDMETHOD.
 ```
 
-> ✅ Nhiều BAPI có parameter `TESTRUN = 'X'` để simulate mà không commit.
-> Kiểm tra BAPI documentation trong SE37 trước khi dùng pattern này.
+> ✅ Many BAPIs have a `TESTRUN = 'X'` parameter to simulate without committing.
+> Check the BAPI documentation in SE37 before using this pattern.
 
 ---
 
 ## 11. cl_abap_behavior_saver_failed — Errors in save_modified
 
-Để `save_modified` có thể trả về `failed`/`reported` parameters, phải dùng
-`cl_abap_behavior_saver_failed` thay vì `cl_abap_behavior_saver`.
+For `save_modified` to be able to return the `failed`/`reported` parameters, you must use
+`cl_abap_behavior_saver_failed` instead of `cl_abap_behavior_saver`.
 
 ```abap
 " ✅ CORRECT — supports failed/reported in save_modified
@@ -808,7 +809,7 @@ CLASS lsc_z_i_salesorder DEFINITION
     METHODS save_modified REDEFINITION.
 ENDCLASS.
 
-" ❌ WRONG — save_modified có không có failed/reported output
+" ❌ WRONG — save_modified has no failed/reported output
 CLASS lsc_z_i_salesorder DEFINITION
   INHERITING FROM cl_abap_behavior_saver.   " ← basic variant, no error reporting
   PROTECTED SECTION.
@@ -824,36 +825,36 @@ ENDCLASS.
 
 ### Problem
 
-Nhiều BAPI cũ có `COMMIT WORK` hardcoded bên trong. Gọi các BAPI này
-trong `save_modified` gây DUMP `BEHAVIOR_ILLEGAL_STATEMENT`.
+Many legacy BAPIs have `COMMIT WORK` hardcoded inside. Calling these BAPIs
+in `save_modified` causes a `BEHAVIOR_ILLEGAL_STATEMENT` DUMP.
 
 ### Root Cause Diagnosis
 
 ```abap
-" Kiểm tra BAPI có internal COMMIT không
+" Check whether the BAPI has an internal COMMIT
 " SE37 → BAPI name → Display → Step through code
-" Hoặc dùng: WHERE-USED → search for COMMIT WORK in include
+" Or use: WHERE-USED → search for COMMIT WORK in include
 ```
 
-### Workarounds (theo thứ tự ưu tiên)
+### Workarounds (in priority order)
 
 ```
-1. Dùng BAPI có parameter TESTRUN/SIMUL → real call không có commit
-   (nhiều BAPIs mới hỗ trợ này)
+1. Use a BAPI with a TESTRUN/SIMUL parameter → real call without commit
+   (many newer BAPIs support this)
 
-2. Gọi BAPI qua aRFC (asynchronous RFC) — CALL FUNCTION IN STARTING NEW TASK
-   ⚠️ Chỉ dùng nếu không cần kết quả đồng bộ
+2. Call the BAPI via aRFC (asynchronous RFC) — CALL FUNCTION IN STARTING NEW TASK
+   ⚠️ Use only if you do not need a synchronous result
 
 3. CALL FUNCTION 'BAPI_xxx' DESTINATION 'NONE'
-   → Tạo LUW riêng, COMMIT trong LUW đó không ảnh hưởng RAP LUW
-   ⚠️ Cần verify behavior trên hệ thống thực
+   → Creates a separate LUW; a COMMIT in that LUW does not affect the RAP LUW
+   ⚠️ Verify the behavior on a real system
 
 4. Background Processing Framework (BGPF) — S/4HANA 2023 On-Prem+
-   → Gọi BAPI trong background task, không block LUW
-   ⚠️ Async — không có result ngay trong same request
+   → Call the BAPI in a background task, does not block the LUW
+   ⚠️ Async — no immediate result within the same request
 
-5. Refactor BAPI thành class method không có COMMIT
-   → Tốt nhất về lâu dài nhưng rủi ro regression
+5. Refactor the BAPI into a class method without COMMIT
+   → Best in the long term but carries regression risk
 ```
 
 > Source: [SAP Community — BAPI Commit Issue in RAP](https://community.sap.com/t5/technology-q-a/save-sequence-bapi-commit-issue-abap-restful-programming-on-premise/qaq-p/12135945)
@@ -862,7 +863,7 @@ trong `save_modified` gây DUMP `BEHAVIOR_ILLEGAL_STATEMENT`.
 
 ## 13. Anti-Patterns
 
-### ❌ AP-BAPI-01: BAPI call trong interaction phase
+### ❌ AP-BAPI-01: BAPI call in the interaction phase
 
 ```abap
 " ❌ WRONG — DUMP: BEHAVIOR_ILLEGAL_STATEMENT
@@ -877,9 +878,9 @@ ENDMETHOD.
 ```
 
 ```abap
-" ✅ CORRECT — chỉ update buffer flag, BAPI call trong save_modified
+" ✅ CORRECT — only update the buffer flag, BAPI call in save_modified
 METHOD create.
-  " Framework tự buffer — không cần gọi BAPI ở đây
+  " Framework buffers by itself — no need to call the BAPI here
 ENDMETHOD.
 
 METHOD save_modified.
@@ -892,7 +893,7 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-BAPI-02: Không check RETURN table sau BAPI call
+### ❌ AP-BAPI-02: Not checking the RETURN table after a BAPI call
 
 ```abap
 " ❌ WRONG — ignore errors, persist bad data silently
@@ -922,7 +923,7 @@ CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
 
 ---
 
-### ❌ AP-BAPI-03: Gọi trực tiếp BAPI (không qua wrapper) trong Tier-1 ABAP Cloud
+### ❌ AP-BAPI-03: Calling a BAPI directly (not via a wrapper) in Tier-1 ABAP Cloud
 
 ```abap
 " ❌ WRONG — compile error in ABAP Cloud
@@ -940,10 +941,10 @@ lo_wrapper->create_purchase_requisition( ... ).
 
 ---
 
-### ❌ AP-BAPI-04: COMMIT WORK thay vì BAPI_TRANSACTION_COMMIT
+### ❌ AP-BAPI-04: COMMIT WORK instead of BAPI_TRANSACTION_COMMIT
 
 ```abap
-" ❌ WRONG — COMMIT WORK gây DUMP trong behavior class
+" ❌ WRONG — COMMIT WORK causes a DUMP in a behavior class
 METHOD save_modified.
   CALL FUNCTION 'MY_BAPI' ...
   COMMIT WORK.   " ← DUMP even in save_modified
@@ -960,10 +961,10 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-BAPI-05: Inheriting cl_abap_behavior_saver (không có failed output)
+### ❌ AP-BAPI-05: Inheriting cl_abap_behavior_saver (no failed output)
 
 ```abap
-" ❌ WRONG — save_modified không trả được errors về Fiori
+" ❌ WRONG — save_modified cannot return errors to Fiori
 CLASS lsc_entity DEFINITION
   INHERITING FROM cl_abap_behavior_saver.   " ← no failed/reported params
 ```
@@ -976,15 +977,15 @@ CLASS lsc_entity DEFINITION
 
 ---
 
-### ❌ AP-BAPI-06: Dùng wrapper class trực tiếp (không qua factory) trong Tier-1
+### ❌ AP-BAPI-06: Using the wrapper class directly (not via the factory) in Tier-1
 
 ```abap
-" ❌ WRONG — wrapper class không C1-released, won't compile in Tier-1
+" ❌ WRONG — wrapper class is not C1-released, won't compile in Tier-1
 DATA(lo) = NEW zcl_bapi_so_wrapper( ).
 ```
 
 ```abap
-" ✅ CORRECT — chỉ dùng factory (C1-released)
+" ✅ CORRECT — use only the factory (C1-released)
 DATA(lo) = zcl_fact_bapi_so=>create_instance( ).
 ```
 
@@ -993,25 +994,25 @@ DATA(lo) = zcl_fact_bapi_so=>create_instance( ).
 ## 14. Checklist Before Go-Live
 
 ```
-[ ] BAPI đã có released RAP BO alternative? → dùng EML thay thế
-[ ] Wrapper class ở Tier-2 package (separate từ Tier-1)
-[ ] Interface + Factory đã C1-released (ADT → Properties → API State)
-[ ] save_modified kế thừa cl_abap_behavior_saver_FAILED (không phải base)
-[ ] BAPI call CHỈ trong save_modified (không trong action/create/update handler)
-[ ] RETURN table được check BEFORE BAPI_TRANSACTION_COMMIT
-[ ] BAPI_TRANSACTION_ROLLBACK được gọi khi có lỗi
-[ ] BAPI_TRANSACTION_COMMIT dùng EXPORTING wait = 'X' (synchronous)
-[ ] Test mode validation dùng BAPI với TESTRUN = 'X' nếu BAPI hỗ trợ
-[ ] Warning message mapping không gây double-execution (Section 9 note)
-[ ] cleanup_finalize gọi BAPI_TRANSACTION_ROLLBACK
-[ ] strict(1) nếu BAPI có CALL FUNCTION IN UPDATE TASK nội bộ
+[ ] Does the BAPI already have a released RAP BO alternative? → use EML instead
+[ ] Wrapper class is in a Tier-2 package (separate from Tier-1)
+[ ] Interface + Factory are C1-released (ADT → Properties → API State)
+[ ] save_modified inherits cl_abap_behavior_saver_FAILED (not the base class)
+[ ] BAPI call ONLY in save_modified (not in action/create/update handlers)
+[ ] RETURN table is checked BEFORE BAPI_TRANSACTION_COMMIT
+[ ] BAPI_TRANSACTION_ROLLBACK is called on error
+[ ] BAPI_TRANSACTION_COMMIT uses EXPORTING wait = 'X' (synchronous)
+[ ] Test mode validation uses the BAPI with TESTRUN = 'X' if the BAPI supports it
+[ ] Warning message mapping does not cause double-execution (Section 9 note)
+[ ] cleanup_finalize calls BAPI_TRANSACTION_ROLLBACK
+[ ] strict(1) if the BAPI internally has CALL FUNCTION IN UPDATE TASK
 ```
 
 ---
 
 ## 15. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
 | SAP Help — RAP Transactional Model | https://help.sap.com/docs/abap-cloud/abap-rap/rap-transactional-model | LUW, save sequence, phase rules |
 | SAP Tutorial — Create BAPI Wrapper | https://developers.sap.com/tutorials/abap-s4hanacloud-purchasereq-create-wrapper.html | Interface + Factory + C1 release |

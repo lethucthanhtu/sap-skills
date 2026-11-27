@@ -3,6 +3,8 @@
 # Generated
 dist/
 evals/triggers/
+evals/quality/
 evals/results/
 graphify-out/
 node_modules/
+docs/reports/evidence/

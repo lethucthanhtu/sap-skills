@@ -1,23 +1,23 @@
 # ABAP Core — Clean ABAP Principles
 
-> **Đọc file này khi:** user hỏi về naming convention, cách đặt tên class/method/variable,
+> **Read this file when:** the user asks about naming conventions, how to name classes/methods/variables,
 > method design, single responsibility, RETURNING vs EXPORTING, boolean best practice,
 > comment style, dependency injection, table type selection, constants vs magic numbers,
-> code readability, "clean code trong ABAP", hoặc khi review code ABAP cần cải thiện chất lượng.
+> code readability, "clean code in ABAP", or when reviewing ABAP code that needs quality improvements.
 
-> **Source gốc:** SAP Clean ABAP Style Guide — https://github.com/SAP/styleguides/blob/main/clean-abap/CleanABAP.md
-> File này tóm tắt các nguyên tắc quan trọng nhất kèm ví dụ ABAP thực tế.
+> **Original source:** SAP Clean ABAP Style Guide — https://github.com/SAP/styleguides/blob/main/clean-abap/CleanABAP.md
+> This file summarizes the most important principles with practical ABAP examples.
 
 ---
 
 ## Table of Contents
 
 1. [Naming — Classes, Interfaces, Methods](#1-naming--classes-interfaces-methods)
-2. [Naming — Variables và Constants](#2-naming--variables-và-constants)
+2. [Naming — Variables and Constants](#2-naming--variables-and-constants)
 3. [Method Design](#3-method-design)
-4. [Method Body — Size và Structure](#4-method-body--size-và-structure)
+4. [Method Body — Size and Structure](#4-method-body--size-and-structure)
 5. [Boolean Best Practices](#5-boolean-best-practices)
-6. [Conditions và Control Flow](#6-conditions-và-control-flow)
+6. [Conditions and Control Flow](#6-conditions-and-control-flow)
 7. [Object-Oriented Design](#7-object-oriented-design)
 8. [Table Type Selection](#8-table-type-selection)
 9. [Comments](#9-comments)
@@ -29,16 +29,16 @@
 
 ## 1. Naming — Classes, Interfaces, Methods
 
-### Nguyên tắc cốt lõi: tên phải self-documenting
+### Core principle: names must be self-documenting
 
 ```abap
-" ✅ Classes — NOUN, mô tả thực thể hoặc trách nhiệm
+" ✅ Classes — NOUN, describes an entity or responsibility
 CLASS zcl_travel_validator    DEFINITION ...  " validates travel data
 CLASS zcl_booking_factory     DEFINITION ...  " creates booking instances
 CLASS zcl_price_calculator    DEFINITION ...  " calculates prices
 CLASS zcl_travel_repository   DEFINITION ...  " data access for travel
 
-" ❌ Tên mơ hồ / generic — TUYỆT ĐỐI TRÁNH
+" ❌ Vague / generic names — AVOID AT ALL COSTS
 CLASS zcl_helper      DEFINITION ...   " helper of WHAT?
 CLASS zcl_utility     DEFINITION ...   " utility for WHAT?
 CLASS zcl_manager     DEFINITION ...   " manages WHAT?
@@ -48,18 +48,18 @@ CLASS zcl_utils_cl    DEFINITION ...   " redundant suffix
 ```
 
 ```abap
-" ✅ Interfaces — ZIF_ prefix, NOUN hoặc noun phrase
+" ✅ Interfaces — ZIF_ prefix, NOUN or noun phrase
 INTERFACE zif_travel_processor  ...  " processes travel
 INTERFACE zif_price_provider    ...  " provides prices
 INTERFACE zif_travel_repository ...  " repository contract
 
-" ❌ Tên interface không nói lên contract
-INTERFACE zif_travel_intf  ...   " 'intf' là suffix vô nghĩa
-INTERFACE zif_i_travel     ...   " 'i_' redundant với ZIF_
+" ❌ Interface names that do not express the contract
+INTERFACE zif_travel_intf  ...   " 'intf' is a meaningless suffix
+INTERFACE zif_i_travel     ...   " 'i_' is redundant with ZIF_
 ```
 
 ```abap
-" ✅ Methods — VERB PHRASE, mô tả hành động
+" ✅ Methods — VERB PHRASE, describes an action
 METHODS get_travel_by_id
   IMPORTING travel_id TYPE /dmo/travel_id
   RETURNING VALUE(result) TYPE zs_travel.
@@ -80,23 +80,23 @@ METHODS has_open_bookings                   " boolean method: HAS_ prefix
   IMPORTING travel_id TYPE /dmo/travel_id
   RETURNING VALUE(result) TYPE abap_bool.
 
-" ❌ Method tên không rõ hành động
+" ❌ Method names that do not state the action
 METHODS travel_data( ).    " get? validate? process?
 METHODS do_it( ).          " do WHAT?
 METHODS process( ).        " process HOW? process WHAT?
 METHODS execute( ).        " same problem
 ```
 
-### snake_case xuyên suốt
+### snake_case throughout
 
 ```abap
-" ✅ ABAP convention: snake_case cho tất cả identifier
+" ✅ ABAP convention: snake_case for all identifiers
 DATA travel_id        TYPE /dmo/travel_id.
 DATA total_price      TYPE p LENGTH 10 DECIMALS 2.
 DATA open_travels     TYPE TABLE OF zs_travel.
 CONSTANTS max_retries TYPE i VALUE 3.
 
-" ❌ camelCase hoặc PascalCase — không phải ABAP convention
+" ❌ camelCase or PascalCase — not the ABAP convention
 DATA travelId         TYPE /dmo/travel_id.   " JavaScript style
 DATA TotalPrice       TYPE p.                 " Pascal — confusing
 CONSTANTS MaxRetries  TYPE i VALUE 3.         " not convention
@@ -104,9 +104,9 @@ CONSTANTS MaxRetries  TYPE i VALUE 3.         " not convention
 
 ---
 
-## 2. Naming — Variables và Constants
+## 2. Naming — Variables and Constants
 
-### Không Hungarian notation trong modern ABAP
+### No Hungarian notation in modern ABAP
 
 ```abap
 " ✅ Clean ABAP — intent-revealing names
@@ -115,8 +115,8 @@ DATA travels        TYPE TABLE OF zs_travel.
 DATA current_travel TYPE zs_travel.
 DATA price          TYPE p LENGTH 10 DECIMALS 2.
 
-" ⚠️ Hungarian notation (lv_/lt_/ls_) — vẫn phổ biến và accepted ở ECC/On-Prem
-" Nhưng Clean ABAP guideline và ABAP Cloud khuyến nghị không dùng
+" ⚠️ Hungarian notation (lv_/lt_/ls_) — still common and accepted in ECC/On-Prem
+" But the Clean ABAP guideline and ABAP Cloud recommend against it
 DATA lv_travel_id   TYPE /dmo/travel_id.   " lv_ = local variable
 DATA lt_travels     TYPE TABLE OF zs_travel. " lt_ = local table
 DATA ls_travel      TYPE zs_travel.         " ls_ = local structure
@@ -127,11 +127,11 @@ DATA travels        TYPE TABLE OF zs_travel.
 DATA travel         TYPE zs_travel.
 ```
 
-> **Lập trường thực tế:** Nếu codebase đang dùng Hungarian notation (lv_/lt_/ls_),
-> hãy **nhất quán** trong cả codebase — đừng trộn lẫn. Với ABAP Cloud / new projects:
-> không dùng prefix theo Clean ABAP guideline.
+> **Practical stance:** If the codebase already uses Hungarian notation (lv_/lt_/ls_),
+> be **consistent** across the whole codebase — do not mix styles. For ABAP Cloud / new projects:
+> do not use prefixes, per the Clean ABAP guideline.
 
-### Constants — không magic numbers
+### Constants — no magic numbers
 
 ```abap
 " ✅ Named constants — ALL_CAPS SNAKE_CASE
@@ -142,7 +142,7 @@ CONSTANTS:
   max_booking_qty  TYPE i VALUE 9,
   default_currency TYPE /dmo/currency_code VALUE 'EUR'.
 
-" ✅ Constants class — nhóm related constants
+" ✅ Constants class — groups related constants
 CLASS zcl_travel_status DEFINITION PUBLIC FINAL CREATE PRIVATE.
   PUBLIC SECTION.
     CONSTANTS:
@@ -151,18 +151,18 @@ CLASS zcl_travel_status DEFINITION PUBLIC FINAL CREATE PRIVATE.
       cancelled TYPE /dmo/overall_status VALUE 'X'.
 ENDCLASS.
 
-" ✅ Sử dụng
+" ✅ Usage
 IF ls_travel-status = zcl_travel_status=>open.
   ...
 ENDIF.
 
-" ❌ Magic literals — không ai biết 'O' nghĩa là gì
+" ❌ Magic literals — nobody knows what 'O' means
 IF ls_travel-status = 'O'.   " 'O' = Open? Offline? Other?
 IF lv_qty > 9.               " 9 = max booking? random?
 IF lv_currency = 'EUR'.      " hardcoded currency
 ```
 
-### Plural cho tables, singular cho structures
+### Plural for tables, singular for structures
 
 ```abap
 " ✅ Plural = table, singular = structure/row
@@ -171,7 +171,7 @@ DATA travel         TYPE zs_travel.               " structure → singular
 DATA bookings       TYPE TABLE OF zs_booking.     " table
 DATA booking        TYPE zs_booking.              " structure
 
-" ✅ Inline declarations — tên rõ ràng ngay cả khi ngắn
+" ✅ Inline declarations — clear names even when short
 LOOP AT travels INTO DATA(travel).
   DATA(booking_count) = get_booking_count( travel-travel_id ).
 ENDLOOP.
@@ -181,7 +181,7 @@ ENDLOOP.
 
 ## 3. Method Design
 
-### RETURNING > EXPORTING (với 1 output value)
+### RETURNING > EXPORTING (for a single output value)
 
 ```abap
 " ✅ RETURNING — cleaner, enables method chaining, inline usage
@@ -194,7 +194,7 @@ METHODS get_travel
 DATA(travel) = get_travel( lv_id ).
 IF get_travel( lv_id )-status = zcl_travel_status=>open. ...
 
-" ✅ EXPORTING — dùng khi có nhiều output values liên quan nhau
+" ✅ EXPORTING — use when there are several related output values
 METHODS calculate_price_breakdown
   IMPORTING travel         TYPE zs_travel
   EXPORTING base_price     TYPE p
@@ -202,29 +202,29 @@ METHODS calculate_price_breakdown
             tax_amount     TYPE p
             total_price    TYPE p.
 
-" ❌ EXPORTING khi chỉ có 1 output — verbose, không chain được
+" ❌ EXPORTING when there is only 1 output — verbose, cannot be chained
 METHODS get_travel
   IMPORTING travel_id      TYPE /dmo/travel_id
-  EXPORTING result         TYPE zs_travel.   " → dùng RETURNING thay
+  EXPORTING result         TYPE zs_travel.   " → use RETURNING instead
 ```
 
-### Giới hạn số IMPORTING parameters
+### Limit the number of IMPORTING parameters
 
 ```abap
-" ✅ Ít hơn 3 parameters — Clean ABAP recommendation
+" ✅ Fewer than 3 parameters — Clean ABAP recommendation
 METHODS create_booking
   IMPORTING
     travel_id   TYPE /dmo/travel_id
     flight_date TYPE /dmo/begin_date
   RETURNING VALUE(result) TYPE zs_booking.
 
-" ✅ Nếu cần nhiều params: nhóm vào structure
+" ✅ If many params are needed: group them into a structure
 METHODS create_travel
   IMPORTING
     travel_data TYPE zs_travel_input   " group related params
   RETURNING VALUE(result) TYPE zs_travel.
 
-" ❌ Quá nhiều params — hard to call, easy to mistake order
+" ❌ Too many params — hard to call, easy to mix up the order
 METHODS create_travel
   IMPORTING
     agency_id   TYPE /dmo/agency_id
@@ -236,17 +236,17 @@ METHODS create_travel
   RETURNING VALUE(result) TYPE zs_travel.
 ```
 
-### Tránh OPTIONAL parameters — tách thành method riêng
+### Avoid OPTIONAL parameters — split into separate methods
 
 ```abap
-" ❌ OPTIONAL parameters che giấu multiple responsibilities
+" ❌ OPTIONAL parameters hide multiple responsibilities
 METHODS process_travel
   IMPORTING
     travel        TYPE zs_travel
-    send_email    TYPE abap_bool OPTIONAL   " method làm 2 việc!
-    notify_agency TYPE abap_bool OPTIONAL.  " + thêm 1 việc nữa
+    send_email    TYPE abap_bool OPTIONAL   " method does 2 things!
+    notify_agency TYPE abap_bool OPTIONAL.  " + yet another thing
 
-" ✅ Tách thành methods riêng, mỗi method 1 việc
+" ✅ Split into separate methods, one responsibility each
 METHODS process_travel
   IMPORTING travel TYPE zs_travel.
 
@@ -257,16 +257,16 @@ METHODS notify_agency
   IMPORTING travel TYPE zs_travel.
 ```
 
-### Tránh boolean IMPORTING parameters (SRP signal)
+### Avoid boolean IMPORTING parameters (SRP signal)
 
 ```abap
-" ❌ Boolean input param = dấu hiệu method đang làm 2 việc
+" ❌ Boolean input param = sign that the method does 2 things
 METHODS save_travel
   IMPORTING
     travel   TYPE zs_travel
-    validate TYPE abap_bool.   " ← method làm cả validate lẫn save?
+    validate TYPE abap_bool.   " ← does the method both validate and save?
 
-" ✅ Tách validate ra riêng
+" ✅ Separate validate into its own method
 METHODS validate_travel
   IMPORTING travel TYPE zs_travel
   RAISING   zcx_validation_error.
@@ -275,26 +275,26 @@ METHODS save_travel
   IMPORTING travel TYPE zs_travel.
 ```
 
-### CHANGING — dùng cẩn thận, chỉ khi thực sự mutate
+### CHANGING — use with care, only when actually mutating
 
 ```abap
-" ✅ CHANGING — khi method thực sự modify input object
+" ✅ CHANGING — when the method really modifies the input object
 METHODS enrich_with_agency_data
   CHANGING travel TYPE zs_travel.   " adds agency_name to existing structure
 
-" ❌ CHANGING khi có thể dùng RETURNING
+" ❌ CHANGING when RETURNING could be used
 METHODS get_travel
-  CHANGING result TYPE zs_travel.   " → dùng RETURNING VALUE(result)
+  CHANGING result TYPE zs_travel.   " → use RETURNING VALUE(result)
 ```
 
 ---
 
-## 4. Method Body — Size và Structure
+## 4. Method Body — Size and Structure
 
 ### Keep methods small: < 20 statements (guideline)
 
 ```abap
-" ❌ Mega method — làm nhiều việc cùng lúc
+" ❌ Mega method — does many things at once
 METHOD process_travel_request.
   " ... 150 lines of mixed validate + calculate + persist + notify ...
 ENDMETHOD.
@@ -316,10 +316,10 @@ METHOD validate_travel.
 ENDMETHOD.
 ```
 
-### Single entry point — không early RETURN ở giữa (use guard clauses thay)
+### Single entry point — no early RETURN in the middle (use guard clauses instead)
 
 ```abap
-" ✅ Guard clauses — xử lý edge cases trước, main logic sạch
+" ✅ Guard clauses — handle edge cases first, keep main logic clean
 METHOD get_travel.
   " Guard clauses first
   IF travel_id IS INITIAL.
@@ -349,17 +349,17 @@ METHOD get_travel.
 ENDMETHOD.
 ```
 
-### Tránh CHECK ngoài initialization section
+### Avoid CHECK outside the initialization section
 
 ```abap
 " ❌ CHECK trong LOOP — behavior ambiguous: exit loop or method?
 LOOP AT travels INTO DATA(travel).
   CHECK travel-status = 'O'.   " ← exits current iteration, NOT the loop!
-  " nhiều developer nhầm đây là IF NOT = 'O' THEN RETURN
+  " many developers mistake this for IF NOT = 'O' THEN RETURN
   process_open_travel( travel ).
 ENDLOOP.
 
-" ✅ Explicit và clear
+" ✅ Explicit and clear
 LOOP AT travels INTO DATA(travel).
   IF travel-status <> 'O'.
     CONTINUE.   " explicit: skip this iteration
@@ -367,13 +367,13 @@ LOOP AT travels INTO DATA(travel).
   process_open_travel( travel ).
 ENDLOOP.
 
-" ✅ Hoặc dùng WHERE filter (cleaner)
+" ✅ Or use a WHERE filter (cleaner)
 LOOP AT travels INTO DATA(travel) WHERE status = 'O'.
   process_open_travel( travel ).
 ENDLOOP.
 ```
 
-### Nesting depth — tối đa 3 levels
+### Nesting depth — maximum 3 levels
 
 ```abap
 " ❌ Deep nesting (4+ levels) — impossible to reason about
@@ -410,7 +410,7 @@ ENDMETHOD.
 
 ## 5. Boolean Best Practices
 
-### Dùng abap_bool, abap_true, abap_false
+### Use abap_bool, abap_true, abap_false
 
 ```abap
 " ✅ Type abap_bool + constants abap_true/abap_false
@@ -424,7 +424,7 @@ IF is_valid = abap_true.
   ...
 ENDIF.
 
-" ❌ Hardcoded 'X' và ' '
+" ❌ Hardcoded 'X' and ' '
 DATA is_valid    TYPE c LENGTH 1.
 is_valid = 'X'.          " 'X' = true? What does ' ' mean here?
 IF is_valid = 'X'.       " unclear
@@ -452,7 +452,7 @@ ELSE.
 ENDIF.
 ```
 
-### IS NOT INITIAL > IS NOT = abap_false
+### Make conditions positive; prefer IS NOT to NOT IS
 
 ```abap
 " ✅ Positive condition
@@ -468,9 +468,9 @@ IF NOT variable = 42.              " → use: IF variable <> 42.
 
 ---
 
-## 6. Conditions và Control Flow
+## 6. Conditions and Control Flow
 
-### Extract complex conditions thành method
+### Extract complex conditions into a method
 
 ```abap
 " ✅ Named predicate method — self-documenting
@@ -495,7 +495,7 @@ IF ls_travel-customer_type = 'VIP'
 ENDIF.
 ```
 
-### Không dùng ELSE khi IF đã RETURN/RAISE
+### Do not use ELSE when the IF already RETURNs/RAISEs
 
 ```abap
 " ✅ No ELSE after early return/raise
@@ -607,27 +607,27 @@ DATA(processor) = zcl_travel_processor=>create( lo_repository ).
 ## 8. Table Type Selection
 
 ```
-Chọn table type dựa trên use case — ảnh hưởng đến performance:
+Choose the table type based on the use case — it affects performance:
 
 STANDARD TABLE  → small tables (< ~1000 rows), sequential access,
                   append-heavy, temporary accumulation
-                  READ TABLE: linear search O(n), có thể dùng BINARY SEARCH sau SORT
+                  READ TABLE: linear search O(n), can use BINARY SEARCH after SORT
 
-SORTED TABLE    → cần access theo sort order, range queries,
-                  tự maintain sort order khi INSERT (no SORT needed)
+SORTED TABLE    → need access in sort order, range queries,
+                  sort order maintained automatically on INSERT (no SORT needed)
                   READ TABLE: binary search O(log n) automatically
 
 HASHED TABLE    → large lookup tables (> ~1000 rows), exact key match only,
                   O(1) access time, no sort order
-                  KHÔNG dùng LOOP với sort order expectation
-                  KHÔNG INSERT duplicate keys (runtime error!)
+                  do NOT use LOOP expecting a sort order
+                  do NOT INSERT duplicate keys (runtime error!)
 
-RANGE TABLE     → cho SELECT ... WHERE field IN @lt_range
-                  TYPE RANGE OF <type> (built-in)
+RANGES TABLE    → not a table category: a standard table with SIGN/OPTION/LOW/HIGH
+                  for SELECT ... WHERE field IN @lt_range, TYPE RANGE OF <type>
 ```
 
 ```abap
-" ✅ Ví dụ chọn đúng table type
+" ✅ Example of choosing the right table type
 
 " Agency lookup table (large, exact key match) → HASHED
 DATA lt_agencies TYPE HASHED TABLE OF zs_agency
@@ -640,7 +640,7 @@ DATA lt_travels_by_date TYPE SORTED TABLE OF zs_travel
 " Temp accumulation buffer → STANDARD
 DATA lt_errors TYPE TABLE OF zs_error.    " default = STANDARD
 
-" ✅ Secondary keys trên STANDARD table (7.40+)
+" ✅ Secondary keys on a STANDARD table (7.40+)
 TYPES ztt_travel TYPE STANDARD TABLE OF zs_travel
   WITH NON-UNIQUE SORTED KEY   key_agency  COMPONENTS agency_id
   WITH NON-UNIQUE SORTED KEY   key_status  COMPONENTS status
@@ -655,10 +655,10 @@ LOOP AT lt_travels INTO DATA(ls) USING KEY key_status WHERE status = 'O'.
 
 ## 9. Comments
 
-### Comment = "why", không phải "what"
+### Comment = "why", not "what"
 
 ```abap
-" ✅ Comment giải thích LÝ DO, không mô tả code đã rõ ràng
+" ✅ Comment explains the REASON, does not describe self-evident code
 METHOD calculate_surcharge.
   " Apply 15% surcharge for last-minute bookings (within 7 days)
   " Business rule agreed in ticket #S4-12345
@@ -667,7 +667,7 @@ METHOD calculate_surcharge.
   ENDIF.
 ENDMETHOD.
 
-" ❌ Comment mô tả code hiển nhiên — thừa và misleading nếu code thay đổi
+" ❌ Comment describing obvious code — redundant and misleading if the code changes
 METHOD calculate_surcharge.
   " Check if travel begin date minus today is less than 7
   IF ls_travel-begin_date - sy-datum < 7.     " check date diff
@@ -676,10 +676,10 @@ METHOD calculate_surcharge.
 ENDMETHOD.
 ```
 
-### ABAP Doc — cho public methods/classes
+### ABAP Doc — for public methods/classes
 
 ```abap
-" ✅ ABAP Doc cho public API (hiển thị trong ADT hover/F2)
+" ✅ ABAP Doc for the public API (shown in ADT hover/F2)
 "! <p class="shorttext synchronized" lang="en">Travel Processor — processes travel lifecycle</p>
 "! @parameter travel_id | <p class="shorttext synchronized" lang="en">Travel identifier</p>
 "! @raising zcx_not_found | <p class="shorttext synchronized" lang="en">Raised when travel does not exist</p>
@@ -688,23 +688,23 @@ METHODS get_travel
   RETURNING VALUE(result) TYPE zs_travel
   RAISING   zcx_not_found.
 
-" ❌ Không có doc trên public interface methods — poor DX
+" ❌ No docs on public interface methods — poor DX
 METHODS get_travel
   IMPORTING travel_id     TYPE /dmo/travel_id
   RETURNING VALUE(result) TYPE zs_travel.
 ```
 
-### Không commented-out code
+### No commented-out code
 
 ```abap
-" ❌ Commented-out code — clutter, version history là nhiệm vụ của Git
+" ❌ Commented-out code — clutter, version history is Git's job
 *  DATA(old_result) = legacy_get_travel( lv_id ).
 *  IF old_result IS INITIAL.
 *    RAISE EXCEPTION ...
 *  ENDIF.
-DATA(result) = new_get_travel( lv_id ).   " ← chỉ giữ code mới
+DATA(result) = new_get_travel( lv_id ).   " ← keep only the new code
 
-" ✅ Nếu cần reference: dùng Git history, ticket link trong comment
+" ✅ If a reference is needed: use Git history, a ticket link in a comment
 " Old logic moved to zcl_legacy_travel (ticket #ARCH-2024-001)
 DATA(result) = new_get_travel( lv_id ).
 ```
@@ -743,8 +743,8 @@ GitHub: https://github.com/SAP/code-pal-for-abap
 GitHub: https://github.com/SAP/abap-cleaner
 ADT Plugin: Help → Install New Software → add ABAP Cleaner update site
 
-Tự động fix 100+ cleanup rules với 1 keystroke:
-- Formatting và alignment
+Automatically applies 100+ cleanup rules with 1 keystroke:
+- Formatting and alignment
 - Replacing obsolete syntax (MOVE → =, CREATE OBJECT → NEW, etc.)
 - Reducing nesting depth
 - Cleanup rule examples: empty lines, indentation, upper/lowercase keywords
@@ -771,7 +771,7 @@ Formatter: ABAP Cleaner (preferred) or Classic Pretty Printer
 ### CA-AP-01 🔴 — Generic class names (Helper, Utility, Manager)
 
 ```abap
-" ❌ WRONG — ZCL_HELPER làm gì? Không ai biết từ tên
+" ❌ WRONG — what does ZCL_HELPER do? Nobody can tell from the name
 CLASS zcl_travel_helper DEFINITION.
   PUBLIC SECTION.
     CLASS-METHODS:
@@ -782,7 +782,7 @@ CLASS zcl_travel_helper DEFINITION.
 ENDCLASS.
 " → 4 unrelated methods dumped into 1 "helper"
 
-" ✅ CORRECT — tách thành classes có tên rõ ràng
+" ✅ CORRECT — split into classes with clear names
 CLASS zcl_date_formatter   ...  " format_date
 CLASS zcl_travel_validator ...  " validate_id
 CLASS zcl_email_sender     ...  " send_email
@@ -794,12 +794,12 @@ CLASS zcl_tax_calculator   ...  " calculate_tax
 ### CA-AP-02 🟠 — EXPORTING thay RETURNING cho single output
 
 ```abap
-" ❌ WRONG — không chain được, verbose khi gọi
+" ❌ WRONG — cannot be chained, verbose to call
 METHODS get_travel
   IMPORTING travel_id TYPE /dmo/travel_id
   EXPORTING result    TYPE zs_travel.
 
-" Gọi phải khai báo biến riêng
+" Caller must declare a separate variable
 DATA ls_travel TYPE zs_travel.
 get_travel( EXPORTING travel_id = lv_id IMPORTING result = ls_travel ).
 
@@ -808,9 +808,9 @@ METHODS get_travel
   IMPORTING travel_id     TYPE /dmo/travel_id
   RETURNING VALUE(result) TYPE zs_travel.
 
-" Gọi inline
+" Call inline
 DATA(travel) = get_travel( lv_id ).
-process( get_travel( lv_id )-status ).  " chain
+process( get_travel( lv_id )-status ).  " chaining
 ```
 
 ---
@@ -841,7 +841,7 @@ CLASS zcl_air_travel  DEFINITION INHERITING FROM zcl_travel_base. ...
 CLASS zcl_intl_flight DEFINITION INHERITING FROM zcl_air_travel. ...
 " → change in zcl_base can break zcl_intl_flight in unexpected ways
 
-" ✅ CORRECT — composition với interfaces
+" ✅ CORRECT — composition with interfaces
 CLASS zcl_travel_processor DEFINITION.
   PRIVATE SECTION.
     DATA pricing_strategy TYPE REF TO zif_pricing_strategy.
@@ -852,10 +852,10 @@ ENDCLASS.
 
 ---
 
-### CA-AP-05 🟡 — Chaining thừa (DATA:, METHODS:)
+### CA-AP-05 🟡 — Unnecessary chaining (DATA:, METHODS:)
 
 ```abap
-" ❌ WRONG — chaining DATA block = buộc khai báo xa nơi dùng
+" ❌ WRONG — chained DATA block = forces declarations far from where they are used
 DATA:
   lv_travel_id    TYPE /dmo/travel_id,
   lt_travels      TYPE TABLE OF zs_travel,
@@ -863,7 +863,7 @@ DATA:
   lv_total        TYPE p LENGTH 10 DECIMALS 2,
   lo_processor    TYPE REF TO zcl_travel_processor.
 
-" ✅ CORRECT — inline declarations tại điểm dùng
+" ✅ CORRECT — inline declarations at the point of use
 DATA(travels)    = get_all_travels( ).
 DATA(processor)  = NEW zcl_travel_processor( lo_repo ).
 LOOP AT travels INTO DATA(travel).
@@ -873,10 +873,10 @@ ENDLOOP.
 
 ---
 
-### CA-AP-06 🟡 — Không dùng ABAP Doc cho public interface
+### CA-AP-06 🟡 — No ABAP Doc on public interfaces
 
 ```abap
-" ❌ WRONG — public method không có documentation
+" ❌ WRONG — public method without documentation
 INTERFACE zif_travel_repository.
   METHODS get_by_id
     IMPORTING id            TYPE /dmo/travel_id
@@ -884,7 +884,7 @@ INTERFACE zif_travel_repository.
     RAISING   zcx_not_found.
 ENDINTERFACE.
 
-" ✅ CORRECT — ABAP Doc trên mỗi public method
+" ✅ CORRECT — ABAP Doc on every public method
 INTERFACE zif_travel_repository.
   "! <p class="shorttext synchronized" lang="en">Fetch travel by primary key</p>
   "! @parameter id     | Travel ID (6-digit zero-padded)

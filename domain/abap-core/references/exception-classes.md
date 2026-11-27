@@ -1,25 +1,25 @@
 # ABAP Core — Exception Classes
 
-> **Đọc file này khi:** user hỏi về exception handling, cx_root, cx_static_check,
+> **Read this file when:** the user asks about exception handling, cx_root, cx_static_check,
 > cx_dynamic_check, cx_no_check, RAISE EXCEPTION TYPE, TRY/CATCH/CLEANUP/ENDTRY,
 > resumable exceptions, CATCH BEFORE UNWIND, RESUME, if_t100_message, if_t100_dyn_msg,
-> tạo custom exception class (ZCX_*), exception chaining (PREVIOUS), RAISE SHORTDUMP,
-> hoặc bất kỳ câu hỏi nào về error handling trong ABAP OO.
+> creating a custom exception class (ZCX_*), exception chaining (PREVIOUS), RAISE SHORTDUMP,
+> or any question about error handling in ABAP OO.
 
 ---
 
 ## Table of Contents
 
 1. [Exception Class Hierarchy](#1-exception-class-hierarchy)
-2. [Khi Nào Dùng Loại Nào](#2-khi-nào-dùng-loại-nào)
-3. [Tạo Custom Exception Class](#3-tạo-custom-exception-class)
+2. [Which Category to Use When](#2-which-category-to-use-when)
+3. [Creating a Custom Exception Class](#3-creating-a-custom-exception-class)
 4. [Exception Texts — if_t100_message](#4-exception-texts--if_t100_message)
-5. [RAISE EXCEPTION — Tất Cả Patterns](#5-raise-exception--tất-cả-patterns)
+5. [RAISE EXCEPTION — All Patterns](#5-raise-exception--all-patterns)
 6. [TRY / CATCH / CLEANUP / ENDTRY](#6-try--catch--cleanup--endtry)
 7. [Exception Chaining — PREVIOUS](#7-exception-chaining--previous)
 8. [Resumable Exceptions](#8-resumable-exceptions)
 9. [RAISE SHORTDUMP — ABAP Cloud](#9-raise-shortdump--abap-cloud)
-10. [Exception Handling ở Boundary Layer](#10-exception-handling-ở-boundary-layer)
+10. [Exception Handling at the Boundary Layer](#10-exception-handling-at-the-boundary-layer)
 11. [Anti-Patterns](#11-anti-patterns)
 12. [Sources](#12-sources)
 
@@ -28,73 +28,73 @@
 ## 1. Exception Class Hierarchy
 
 ```
-cx_root  (abstract — superclass của tất cả exception classes)
+cx_root  (abstract — superclass of all exception classes)
   │
   ├── cx_static_check
-  │     ├── Caller BẮT BUỘC handle hoặc declare RAISING
-  │     ├── Syntax check cảnh báo nếu thiếu RAISING declaration
-  │     ├── Dùng cho: recoverable business errors
-  │     └── Ví dụ custom: ZCX_VALIDATION_ERROR, ZCX_BUSINESS_ERROR, ZCX_NOT_FOUND
+  │     ├── Caller MUST handle it or declare it in RAISING
+  │     ├── Syntax check warns if the RAISING declaration is missing
+  │     ├── Use for: recoverable business errors
+  │     └── Custom examples: ZCX_VALIDATION_ERROR, ZCX_BUSINESS_ERROR, ZCX_NOT_FOUND
   │
   ├── cx_dynamic_check
-  │     ├── Caller KHÔNG bắt buộc declare — nhưng NÊN handle
-  │     ├── ⚠️ Quirk: Nếu không handle VÀ không declare RAISING ở mọi level
-  │     │         → tự động chuyển thành CX_NO_HANDLER tại runtime → ST22 dump
-  │     ├── SAP khuyến nghị: dùng CX_STATIC_CHECK thay vì CX_DYNAMIC_CHECK
-  │     ├── cx_sy_* runtime exceptions đều kế thừa từ đây
-  │     └── Ví dụ custom: ZCX_INVALID_PARAMETER (nếu cần)
+  │     ├── Caller does NOT have to declare it — but SHOULD handle it
+  │     ├── ⚠️ Quirk: if it is neither handled NOR declared in RAISING at every level
+  │     │         → converted to CX_SY_NO_HANDLER at runtime → ST22 dump
+  │     ├── SAP recommends: use CX_STATIC_CHECK instead of CX_DYNAMIC_CHECK
+  │     ├── many cx_sy_* runtime exceptions (e.g. cx_sy_zerodivide) inherit from here
+  │     └── Custom example: ZCX_INVALID_PARAMETER (if needed)
   │
   └── cx_no_check
-        ├── KHÔNG được declare trong RAISING — syntax error nếu khai báo
-        ├── Propagate tự động qua tất cả call stack
-        ├── Dùng cho: fatal, system-level errors không thể recover
-        ├── cx_sy_* system exceptions (cx_sy_zerodivide, cx_sy_itab_line_not_found...)
-        └── KHÔNG tạo custom subclass của cx_no_check trừ trường hợp đặc biệt
+        ├── Implicitly declared; explicit RAISING declaration allowed from 7.55
+        ├── Propagates automatically through the whole call stack
+        ├── Use for: fatal, system-level errors that cannot be recovered
+        ├── some cx_sy_* system exceptions (e.g. resource/memory errors) (verify)
+        └── Do NOT create custom subclasses of cx_no_check except in special cases
 
-Key methods kế thừa từ cx_root (có thể gọi trên mọi exception object):
+Key methods inherited from cx_root (callable on every exception object):
   get_text( )       → RETURNING VALUE(result) TYPE string  — exception message text
-  get_longtext( )   → long text (nếu có)
-  get_source_position( ) → program, include, line number nơi raise
-  previous          → TYPE REF TO cx_root — chained previous exception (nếu có)
-  is_resumable      → TYPE abap_bool — abap_true nếu là resumable exception
+  get_longtext( )   → long text (if any)
+  get_source_position( ) → program, include, line number where it was raised
+  previous          → TYPE REF TO cx_root — chained previous exception (if any)
+  is_resumable      → TYPE abap_bool — abap_true if it is a resumable exception
 ```
 
-> **Lời khuyên thực tế từ Clean ABAP:**
-> Chỉ dùng `cx_static_check` và `cx_no_check`. Tránh `cx_dynamic_check` vì behavior
-> "chuyển thành cx_no_handler" gây khó debug và không mang lại lợi ích rõ ràng.
+> **Practical advice from Clean ABAP:**
+> Use only `cx_static_check` and `cx_no_check`. Avoid `cx_dynamic_check`: the
+> "converted to cx_no_handler" behavior is hard to debug and brings no clear benefit.
 
 ---
 
-## 2. Khi Nào Dùng Loại Nào
+## 2. Which Category to Use When
 
 ```
-cx_static_check  — dùng khi:
-  ✅ Caller CÓ THỂ recover một cách có ý nghĩa (business logic error)
-  ✅ Caller NÊN biết về exception để xử lý đúng
-  ✅ Exception là phần expected của flow (validation fail, not found, ...)
+cx_static_check  — use when:
+  ✅ The caller CAN recover in a meaningful way (business logic error)
+  ✅ The caller SHOULD know about the exception to handle it correctly
+  ✅ The exception is an expected part of the flow (validation fails, not found, ...)
   Examples: ZCX_VALIDATION_ERROR, ZCX_NOT_FOUND, ZCX_BOOKING_CONFLICT
 
-cx_no_check  — dùng khi:
-  ✅ Caller KHÔNG THỂ recover — program state không còn tin cậy
-  ✅ Là programming error (null pointer, array out of bounds)
-  ✅ Là system/infrastructure error (out of memory, DB unavailable)
-  ✅ Exception sẽ propagate nhiều tầng mà không có handler hợp lý
-  Examples: cx_sy_zerodivide, cx_sy_itab_line_not_found (system)
+cx_no_check  — use when:
+  ✅ The caller CANNOT recover — program state is no longer trustworthy
+  ✅ It is a programming error (null pointer, array out of bounds)
+  ✅ It is a system/infrastructure error (out of memory, DB unavailable)
+  ✅ The exception will propagate through many layers with no sensible handler
+  Examples: system resource errors (verify)
             ZCX_CONFIGURATION_ERROR (missing mandatory config)
 
-cx_dynamic_check  — tránh dùng vì:
-  ⚠️ Không bắt buộc declare → dễ bị bỏ qua → silent ST22 dump
-  ⚠️ Quirk CX_NO_HANDLER gây confusion
-  ⚠️ Không có lợi ích rõ ràng so với cx_static_check hoặc cx_no_check
-  Nếu thực sự cần: chỉ dùng cho "programming errors caller nên prevent"
-  (ví dụ: division by zero trong public method khi có thể validate trước)
+cx_dynamic_check  — avoid because:
+  ⚠️ No mandatory declaration → easily overlooked → silent ST22 dump
+  ⚠️ The CX_NO_HANDLER quirk causes confusion
+  ⚠️ No clear benefit over cx_static_check or cx_no_check
+  If really needed: use only for "programming errors the caller should prevent"
+  (example: division by zero in a public method when the input can be validated first)
 ```
 
 ---
 
-## 3. Tạo Custom Exception Class
+## 3. Creating a Custom Exception Class
 
-### Bước tạo trong ADT (recommended) hoặc SE24
+### Creation steps in ADT (recommended) or SE24
 
 ```
 ADT: New → ABAP Class → Class Kind: Exception Class
@@ -102,7 +102,7 @@ ADT: New → ABAP Class → Class Kind: Exception Class
 SE24: Class Type = Exception Class, Superclass = CX_STATIC_CHECK
 ```
 
-### Structure của custom exception class
+### Structure of a custom exception class
 
 ```abap
 "! <p class="shorttext synchronized" lang="en">Validation error for travel data</p>
@@ -114,7 +114,7 @@ CLASS zcx_travel_validation DEFINITION
   PUBLIC SECTION.
     INTERFACES if_t100_message.  " ← implements SAP T100 message interface
 
-    " Constants cho mỗi error text (generated by SE24/ADT khi define exception texts)
+    " Constants for each error text (generated by SE24/ADT when exception texts are defined)
     CONSTANTS:
       BEGIN OF begin_date_required,
         msgid TYPE symsgid VALUE 'ZTR',  " message class
@@ -134,7 +134,7 @@ CLASS zcx_travel_validation DEFINITION
         attr4 TYPE scx_attrname VALUE '',
       END OF end_date_before_begin.
 
-    " Custom attributes cho message placeholders
+    " Custom attributes for message placeholders
     DATA travel_id TYPE /dmo/travel_id.
 
     METHODS constructor
@@ -157,7 +157,7 @@ CLASS zcx_travel_validation IMPLEMENTATION.
 
     me->travel_id = travel_id.
 
-    " Set T100 key: default to class-level constant nếu không pass textid
+    " Set T100 key: default to the class-level constant if no textid is passed
     CLEAR me->textid.
     IF textid IS INITIAL.
       if_t100_message~t100key = begin_date_required.  " default text
@@ -169,20 +169,20 @@ CLASS zcx_travel_validation IMPLEMENTATION.
 ENDCLASS.
 ```
 
-### Hierarchy cho production — abstract base exception
+### Production hierarchy — abstract base exception
 
 ```abap
-" ✅ Pattern: tạo abstract base class per domain, inherit từ đó
-" → cho phép CATCH toàn bộ domain errors với 1 CATCH statement
+" ✅ Pattern: create an abstract base class per domain and inherit from it
+" → lets you CATCH all domain errors with a single CATCH statement
 
 " Base class — abstract
 CLASS zcx_travel_error DEFINITION PUBLIC ABSTRACT
   INHERITING FROM cx_static_check.
 ENDCLASS.
 
-" Specific exceptions inherit từ domain base
+" Specific exceptions inherit from the domain base
 CLASS zcx_travel_validation DEFINITION PUBLIC
-  INHERITING FROM zcx_travel_error.   " ← inherit từ domain base, không phải cx_static_check trực tiếp
+  INHERITING FROM zcx_travel_error.   " ← inherit from the domain base, not directly from cx_static_check
   ...
 
 CLASS zcx_travel_not_found DEFINITION PUBLIC
@@ -193,7 +193,7 @@ CLASS zcx_travel_conflict DEFINITION PUBLIC
   INHERITING FROM zcx_travel_error.
   ...
 
-" Caller có thể catch cụ thể hoặc catch tất cả travel errors
+" The caller can catch a specific one or catch all travel errors
 TRY.
     travel_service->create_booking( booking ).
   CATCH zcx_travel_validation INTO DATA(lx_val).   " specific
@@ -207,45 +207,45 @@ ENDTRY.
 
 ## 4. Exception Texts — if_t100_message
 
-SAP dùng bảng **T100** để lưu translatable message texts (transaction SE91).
-Interface `if_t100_message` cho phép exception class tích hợp với T100.
+SAP uses table **T100** to store translatable message texts (transaction SE91).
+The interface `if_t100_message` lets an exception class integrate with T100.
 
-### Hai interfaces liên quan
+### The two related interfaces
 
 ```
-if_t100_message   — static message texts (defined khi tạo exception class trong SE24)
+if_t100_message   — static message texts (defined when the exception class is created in SE24)
                     Attributes: T100KEY (msgid + msgno + attr1..4)
                     get_text( ) → resolves T100 message → returns string
 
-if_t100_dyn_msg   — dynamic message texts (set T100 info at runtime, không cần predefined constant)
-                    Thường dùng khi wrap FM/BAPI errors vào exception
+if_t100_dyn_msg   — dynamic message texts (set T100 info at runtime, no predefined constant needed)
+                    Typically used when wrapping FM/BAPI errors into an exception
 ```
 
-### Raise với predefined text constant
+### Raise with a predefined text constant
 
 ```abap
-" ✅ Dùng constant đã define trong exception class (recommended)
+" ✅ Use a constant defined in the exception class (recommended)
 RAISE EXCEPTION TYPE zcx_travel_validation
   EXPORTING
     textid    = zcx_travel_validation=>end_date_before_begin
     travel_id = ls_travel-travel_id.
-" → get_text( ) sẽ return: "End date must be after begin date for travel &1"
-"   với &1 = travel_id value
+" → get_text( ) returns: "End date must be after begin date for travel &1"
+"   with &1 = travel_id value
 
-" ✅ Dùng default text (không pass textid)
+" ✅ Use the default text (no textid passed)
 RAISE EXCEPTION TYPE zcx_travel_validation.
-" → constructor dùng default constant (begin_date_required trong ví dụ trên)
+" → the constructor uses the default constant (begin_date_required in the example above)
 ```
 
-### Raise với T100 message syntax (7.50+)
+### Raise with T100 message syntax (7.50+)
 
 ```abap
-" ✅ RAISE EXCEPTION TYPE ... MESSAGE — shorthand, lấy message từ T100 inline
+" ✅ RAISE EXCEPTION TYPE ... MESSAGE — shorthand, takes the message from T100 inline
 RAISE EXCEPTION TYPE zcx_travel_validation
   MESSAGE e001(ztr)                    " e=error, 001=msg number, ztr=msg class
   WITH ls_travel-travel_id.            " placeholder &1
 
-" ✅ Wrap sy-msg* sau MESSAGE statement (useful khi convert classic message)
+" ✅ Wrap sy-msg* after a MESSAGE statement (useful when converting a classic message)
 MESSAGE e002(ztr) WITH ls_travel-travel_id INTO DATA(lv_dummy).  " fills sy-msg*
 RAISE EXCEPTION TYPE zcx_travel_validation
   EXPORTING
@@ -256,27 +256,27 @@ RAISE EXCEPTION TYPE zcx_travel_validation
     travel_id = ls_travel-travel_id.
 ```
 
-### Đọc exception text
+### Reading the exception text
 
 ```abap
 CATCH zcx_travel_validation INTO DATA(lx_val).
-  DATA(lv_text)   = lx_val->get_text( ).          " short text từ T100
-  DATA(lv_detail) = lx_val->get_longtext( ).       " long text (nếu có)
+  DATA(lv_text)   = lx_val->get_text( ).          " short text from T100
+  DATA(lv_detail) = lx_val->get_longtext( ).       " long text (if any)
   DATA(lv_id)     = lx_val->travel_id.             " custom attribute
 
-  " Log hoặc display
+  " Log or display
   log_error( lv_text ).
 ```
 
 ---
 
-## 5. RAISE EXCEPTION — Tất Cả Patterns
+## 5. RAISE EXCEPTION — All Patterns
 
 ```abap
 " ✅ Pattern 1 — Basic raise
 RAISE EXCEPTION TYPE zcx_not_found.
 
-" ✅ Pattern 2 — Với EXPORTING (pass attributes và textid)
+" ✅ Pattern 2 — With EXPORTING (pass attributes and textid)
 RAISE EXCEPTION TYPE zcx_travel_validation
   EXPORTING
     textid    = zcx_travel_validation=>end_date_before_begin
@@ -292,44 +292,44 @@ RAISE EXCEPTION TYPE zcx_business_error
     textid   = zcx_business_error=>processing_failed
     previous = lx_previous.            " ← chain previous exception
 
-" ✅ Pattern 5 — Re-raise current exception (trong CATCH)
+" ✅ Pattern 5 — Re-raise current exception (inside CATCH)
 TRY.
     do_something( ).
   CATCH zcx_technical_error INTO DATA(lx).
     log_error( lx ).
-    RAISE EXCEPTION lx.    " ← re-raise same object (không phải TYPE)
+    RAISE EXCEPTION lx.    " ← re-raise the same object (not TYPE)
 ENDTRY.
 
-" ✅ Pattern 6 — RESUMABLE (xem Section 8)
+" ✅ Pattern 6 — RESUMABLE (see Section 8)
 RAISE RESUMABLE EXCEPTION TYPE zcx_resumable_warning
   EXPORTING textid = zcx_resumable_warning=>non_critical_issue.
 
-" ✅ Pattern 7 — THROW trong conditional expression (7.54+)
+" ✅ Pattern 7 — THROW in a conditional expression (7.54+, verify)
 DATA(result) = COND string(
   WHEN lv_value > 0 THEN lv_value
   ELSE THROW zcx_invalid_parameter( )    " ← raise exception inline
 ).
 
-" ❌ TUYỆT ĐỐI KHÔNG dùng cx_root trực tiếp
-RAISE EXCEPTION TYPE cx_root.   " ← caller không biết catch gì
+" ❌ NEVER use cx_root directly
+RAISE EXCEPTION TYPE cx_root.   " ← syntax error: cx_root is abstract; also too generic
 ```
 
 ---
 
 ## 6. TRY / CATCH / CLEANUP / ENDTRY
 
-### Cấu trúc đầy đủ
+### Full structure
 
 ```abap
 TRY.
-    " Protected code — exceptions từ đây sẽ được handle bởi CATCH blocks bên dưới
+    " Protected code — exceptions raised here are handled by the CATCH blocks below
     DATA(travel) = travel_repository->get_by_id( lv_travel_id ).
     DATA(price)  = price_calculator->calculate( travel ).
 
   CATCH zcx_travel_not_found INTO DATA(lx_not_found).
-    " Specific handler — catch trước khi parent
+    " Specific handler — catch it before the parent
     log_warning( |Travel { lv_travel_id } not found: { lx_not_found->get_text( ) }| ).
-    RETURN.   " hoặc set default
+    RETURN.   " or set a default
 
   CATCH zcx_travel_validation INTO DATA(lx_val).
     " Another specific handler
@@ -339,14 +339,14 @@ TRY.
         previous = lx_val.    " chain original exception
 
   CATCH cx_root INTO DATA(lx_any).
-    " Last resort — catch all (chỉ dùng ở top-level boundary!)
+    " Last resort — catch all (use only at the top-level boundary!)
     log_fatal( lx_any ).
-    RAISE EXCEPTION lx_any.   " re-raise — không nuốt exception
+    RAISE EXCEPTION lx_any.   " re-raise — do not swallow the exception
 
   CLEANUP.
-    " Luôn chạy khi có exception KHÔNG được handle trong TRY block này
-    " (chạy trước khi exception propagate lên caller)
-    " Dùng để: release resources, close file handles, rollback
+    " Always runs when an exception is NOT handled in this TRY block
+    " (runs before the exception propagates to the caller)
+    " Use it to: release resources, close file handles, roll back
     IF lo_db_connection IS BOUND.
       lo_db_connection->close( ).
     ENDIF.
@@ -354,18 +354,18 @@ TRY.
 ENDTRY.
 ```
 
-### CATCH nhiều exception types trong 1 CATCH
+### Catching several exception types in one CATCH
 
 ```abap
-" ✅ Catch multiple types — xử lý giống nhau
+" ✅ Catch multiple types — handled the same way
 CATCH zcx_travel_not_found zcx_booking_not_found INTO DATA(lx).
   log_not_found( lx->get_text( ) ).
 
-" ✅ Catch parent class — bắt tất cả subclasses
-CATCH zcx_travel_error INTO DATA(lx_travel).   " bắt validation, not_found, conflict, ...
+" ✅ Catch the parent class — catches all subclasses
+CATCH zcx_travel_error INTO DATA(lx_travel).   " catches validation, not_found, conflict, ...
 ```
 
-### Thứ tự CATCH — specific trước, parent sau
+### CATCH order — specific first, parent after
 
 ```abap
 " ✅ Correct order — specific → general
@@ -376,30 +376,30 @@ TRY.
   CATCH cx_root.                  " last resort
 ENDTRY.
 
-" ❌ Wrong order — parent bắt hết, specific không bao giờ reach
+" ❌ Wrong order — the parent catches everything, the specific one is never reached
 TRY.
     ...
-  CATCH cx_root.                  " bắt tất cả ngay đây
-  CATCH zcx_travel_validation.    " DEAD CODE — không bao giờ reached
+  CATCH cx_root.                  " catches everything right here
+  CATCH zcx_travel_validation.    " DEAD CODE — never reached
 ENDTRY.
 ```
 
-### CLEANUP — phải giữ sạch
+### CLEANUP — keep it clean
 
 ```abap
-" ✅ CLEANUP chạy khi exception propagate ra ngoài TRY block
-" Không chạy khi exception được CATCH bên trong cùng TRY block
+" ✅ CLEANUP runs when an exception propagates out of the TRY block
+" It does not run when the exception is CAUGHT inside the same TRY block
 TRY.
     lo_file = open_file( lv_path ).
     process_file( lo_file ).
-    lo_file->close( ).   " chỉ chạy khi không có exception
+    lo_file->close( ).   " runs only when there is no exception
 
   CLEANUP.
-    " Đảm bảo file luôn được close dù có exception
+    " Make sure the file is always closed, even when an exception occurs
     IF lo_file IS BOUND.
       TRY.
           lo_file->close( ).
-        CATCH cx_root.   " ignore error trong cleanup
+        CATCH cx_root.   " ignore errors in cleanup
       ENDTRY.
     ENDIF.
 ENDTRY.
@@ -409,7 +409,7 @@ ENDTRY.
 
 ## 7. Exception Chaining — PREVIOUS
 
-Chain exceptions qua nhiều tầng call → giữ nguyên root cause khi wrap.
+Chain exceptions across call layers → keep the root cause when wrapping.
 
 ```abap
 " Layer 1: DB layer — raise technical exception
@@ -428,7 +428,7 @@ CLASS zcl_db_travel_repository IMPLEMENTATION.
   ENDMETHOD.
 ENDCLASS.
 
-" Layer 2: Service layer — wrap vào business exception, chain previous
+" Layer 2: Service layer — wrap into a business exception, chain previous
 CLASS zcl_travel_service IMPLEMENTATION.
   METHOD get_travel.
     TRY.
@@ -438,18 +438,18 @@ CLASS zcl_travel_service IMPLEMENTATION.
           EXPORTING
             textid    = zcx_travel_not_found=>travel_does_not_exist
             travel_id = travel_id
-            previous  = lx_db.   " ← chain: giữ root cause!
+            previous  = lx_db.   " ← chain: keep the root cause!
     ENDTRY.
   ENDMETHOD.
 ENDCLASS.
 
-" Layer 3: Handler — đọc full exception chain
+" Layer 3: Handler — read the full exception chain
 CLASS zcl_travel_handler IMPLEMENTATION.
   METHOD handle_get_travel.
     TRY.
         result = travel_service->get_travel( lv_id ).
       CATCH zcx_travel_not_found INTO DATA(lx).
-        " Đọc chain
+        " Read the chain
         DATA(lv_msg)  = lx->get_text( ).           " business message
         DATA(lo_root) = lx->previous.              " TYPE REF TO cx_root
         IF lo_root IS BOUND.
@@ -465,16 +465,16 @@ ENDCLASS.
 
 ## 8. Resumable Exceptions
 
-Cho phép caller "sửa" và **tiếp tục** xử lý từ điểm raise — thay vì abort.
-Hữu ích cho: validation warnings, batch processing với non-fatal errors.
+Lets the caller "fix" the situation and **continue** processing from the raise point instead of aborting.
+Useful for: validation warnings, batch processing with non-fatal errors.
 
 ```abap
-" ✅ Raiser: khai báo RESUMABLE trong RAISING clause
+" ✅ Raiser: declare RESUMABLE in the RAISING clause
 CLASS zcl_batch_processor DEFINITION.
   PUBLIC SECTION.
     METHODS process_item
       IMPORTING item          TYPE zs_item
-      RAISING   RESUMABLE( zcx_item_warning ).   " ← RESUMABLE trong RAISING
+      RAISING   RESUMABLE( zcx_item_warning ).   " ← RESUMABLE in RAISING
 ENDCLASS.
 
 CLASS zcl_batch_processor IMPLEMENTATION.
@@ -483,15 +483,15 @@ CLASS zcl_batch_processor IMPLEMENTATION.
     IF item-quantity < 0.
       RAISE RESUMABLE EXCEPTION TYPE zcx_item_warning   " ← RESUMABLE
         EXPORTING textid = zcx_item_warning=>negative_quantity.
-      " ← nếu caller gọi RESUME, code tiếp tục từ đây
+      " ← if the caller calls RESUME, execution continues from here
     ENDIF.
 
-    " Normal processing — chỉ reach đây nếu không raise hoặc caller RESUME
+    " Normal processing — reached only if nothing was raised or the caller called RESUME
     process_valid_item( item ).
   ENDMETHOD.
 ENDCLASS.
 
-" ✅ Caller: CATCH BEFORE UNWIND → quyết định có RESUME không
+" ✅ Caller: CATCH BEFORE UNWIND → decide whether to RESUME
 CLASS zcl_main IMPLEMENTATION.
   METHOD process_all_items.
     DATA lt_warnings TYPE TABLE OF string.
@@ -501,13 +501,13 @@ CLASS zcl_main IMPLEMENTATION.
           batch_processor->process_item( item ).
 
         CATCH BEFORE UNWIND zcx_item_warning INTO DATA(lx_warn).
-          " BEFORE UNWIND: context chưa bị delete → có thể RESUME
+          " BEFORE UNWIND: the context is not deleted yet → RESUME is possible
           APPEND lx_warn->get_text( ) TO lt_warnings.
 
-          IF lx_warn->is_resumable = abap_true.   " check nếu thực sự resumable
-            RESUME.   " ← tiếp tục xử lý từ sau RAISE RESUMABLE
+          IF lx_warn->is_resumable = abap_true.   " check that it really is resumable
+            RESUME.   " ← continue processing after RAISE RESUMABLE
           ENDIF.
-          " Nếu không RESUME → exception propagate bình thường
+          " Without RESUME → the exception propagates normally
       ENDTRY.
     ENDLOOP.
 
@@ -517,56 +517,56 @@ CLASS zcl_main IMPLEMENTATION.
 ENDCLASS.
 ```
 
-> **Lưu ý kỹ thuật:**
-> - `RESUMABLE` property không phải của exception class mà là của **RAISE statement**
-> - Có thể RAISE RESUMABLE bất kỳ exception class nào
-> - `CATCH BEFORE UNWIND` bắt buộc để có thể RESUME (giữ call stack context)
-> - Nếu CATCH BEFORE UNWIND mà không gọi RESUME → exception propagate như bình thường
-> - `lx->is_resumable = abap_true` chỉ set khi dùng INTO + BEFORE UNWIND
+> **Technical notes:**
+> - `RESUMABLE` is not a property of the exception class but of the **RAISE statement**
+> - Any exception class can be raised with RAISE RESUMABLE
+> - `CATCH BEFORE UNWIND` is required to be able to RESUME (keeps the call stack context)
+> - If you CATCH BEFORE UNWIND without calling RESUME → the exception propagates as usual
+> - `lx->is_resumable = abap_true` is set only when INTO + BEFORE UNWIND are used
 
 ---
 
 ## 9. RAISE SHORTDUMP — ABAP Cloud
 
-Trong ABAP Cloud, `MESSAGE TYPE 'A'` (abort) bị forbidden. Thay bằng `RAISE SHORTDUMP`.
+In ABAP Cloud, `MESSAGE TYPE 'A'` (abort) is forbidden. Use `RAISE SHORTDUMP` instead.
 
 ```abap
-" ✅ ABAP Cloud — RAISE SHORTDUMP thay MESSAGE TYPE 'A'
-" Dùng khi: program state hoàn toàn corrupt, không thể tiếp tục
+" ✅ ABAP Cloud — RAISE SHORTDUMP instead of MESSAGE TYPE 'A'
+" Use when: program state is completely corrupt and cannot continue
 
 RAISE SHORTDUMP TYPE zcx_fatal_config_error
   EXPORTING
     textid = zcx_fatal_config_error=>system_config_missing.
-" → tạo ST22 dump với exception class info → traceable
+" → creates an ST22 dump with the exception class info → traceable
 
-" ❌ Classic — forbidden trong ABAP Cloud
+" ❌ Classic — forbidden in ABAP Cloud
 MESSAGE 'System configuration missing' TYPE 'A'.   " forbidden in Cloud
-RAISE EXCEPTION TYPE cx_root.   " không nên — tooabstract
+RAISE EXCEPTION TYPE cx_root.   " do not — syntax error: cx_root is abstract
 
-" ✅ On-Premise — cả 2 cách đều hoạt động
-" Nhưng RAISE SHORTDUMP preferred vì stacktrace rõ hơn plain MESSAGE
+" ✅ On-premise — both ways work
+" But RAISE SHORTDUMP is preferred because the stack trace is clearer than a plain MESSAGE
 ```
 
 ---
 
-## 10. Exception Handling ở Boundary Layer
+## 10. Exception Handling at the Boundary Layer
 
-### Patterns cho các boundary points
+### Patterns for the boundary points
 
 ```abap
 " Boundary 1: RAP Handler (DO handler)
-" → Dùng RAP FAILED / REPORTED tables, không raise exception ra ngoài
+" → Use the RAP FAILED / REPORTED tables, do not raise exceptions to the outside
 METHOD validate.
   LOOP AT keys INTO DATA(key).
     TRY.
         validate_travel( key-travel_id ).
       CATCH zcx_travel_validation INTO DATA(lx).
-        APPEND VALUE #( travel_id = key-travel_id ) TO failed-travel.
+        APPEND VALUE #( %tky = key-%tky ) TO failed-travel.
         APPEND VALUE #(
-          travel_id = key-travel_id
-          %msg      = new_message_from_class(
+          %tky      = key-%tky
+          %msg      = new_message_with_text(
             severity  = if_abap_behv_message=>severity-error
-            textid    = zcx_travel_validation=>end_date_before_begin
+            text      = lx->get_text( )
           )
         ) TO reported-travel.
     ENDTRY.
@@ -574,18 +574,18 @@ METHOD validate.
 ENDMETHOD.
 
 " Boundary 2: RFC-enabled function module wrapper
-" → Dùng EXCEPTIONS parameter hoặc BAPIRET2 return table
+" → Use the EXCEPTIONS parameter or a BAPIRET2 return table
 FUNCTION z_travel_get_details.
-  *"--- IMPORTING: iv_travel_id
-  *"--- EXPORTING: es_travel
-  *"--- EXCEPTIONS: not_found others 1
+*"--- IMPORTING: iv_travel_id
+*"--- EXPORTING: es_travel
+*"--- EXCEPTIONS: not_found system_failure
   TRY.
       es_travel = travel_service->get_travel( iv_travel_id ).
     CATCH zcx_travel_not_found.
       RAISE not_found.
     CATCH cx_root INTO DATA(lx).
       MESSAGE lx TYPE 'I' DISPLAY LIKE 'E'.
-      RAISE EXCEPTION_TYPE others.
+      RAISE system_failure.
   ENDTRY.
 ENDFUNCTION.
 
@@ -608,34 +608,34 @@ ENDMETHOD.
 ### EX-AP-01 🔴 — Empty CATCH block (exception swallowing)
 
 ```abap
-" ❌ WRONG — exception bị nuốt hoàn toàn → silent failure, undefined state
+" ❌ WRONG — the exception is swallowed completely → silent failure, undefined state
 TRY.
     result = get_data( lv_id ).
   CATCH cx_root.
-    " nothing                 " ← developer sẽ mất hàng giờ debug tại sao không có data
+    " nothing                 " ← a developer will spend hours debugging why there is no data
 ENDTRY.
 
-" ✅ CORRECT — ít nhất log, hoặc re-raise, hoặc set fallback rõ ràng
+" ✅ CORRECT — at least log, re-raise, or set an explicit fallback
 TRY.
     result = get_data( lv_id ).
   CATCH zcx_not_found.
     result = default_value( ).   " explicit fallback — intentional
   CATCH cx_root INTO DATA(lx).
     log_error( lx ).
-    RAISE EXCEPTION lx.          " re-raise nếu không thể recover
+    RAISE EXCEPTION lx.          " re-raise if it cannot be recovered
 ENDTRY.
 ```
 
 ---
 
-### EX-AP-02 🔴 — CATCH cx_root ở mọi nơi (Pokemon exception: "gotta catch 'em all")
+### EX-AP-02 🔴 — CATCH cx_root everywhere (Pokemon exception: "gotta catch 'em all")
 
 ```abap
 " ❌ WRONG — catch all everywhere hides real errors
 METHOD process.
   TRY.
       step_a( ).
-    CATCH cx_root.   " ← step_a có thể fail vì nhiều lý do — all hidden
+    CATCH cx_root.   " ← step_a can fail for many reasons — all hidden
   ENDTRY.
   TRY.
       step_b( ).
@@ -652,18 +652,18 @@ METHOD process.
       handle_validation( lx_val ).
     CATCH zcx_not_found INTO DATA(lx_nf).
       handle_not_found( lx_nf ).
-    " cx_root không có ở đây → propagate lên caller
-    " (chỉ add cx_root handler tại true boundary)
+    " no cx_root here → propagates to the caller
+    " (add a cx_root handler only at the true boundary)
   ENDTRY.
 ENDMETHOD.
 ```
 
 ---
 
-### EX-AP-03 🟠 — Dùng exception cho control flow thông thường
+### EX-AP-03 🟠 — Using exceptions for normal control flow
 
 ```abap
-" ❌ WRONG — exception cho case bình thường (không phải error)
+" ❌ WRONG — exception for a normal case (not an error)
 METHOD get_first_open_travel.
   TRY.
       result = lt_travels[ status = 'O' ].  " raises cx_sy_itab_line_not_found
@@ -671,23 +671,23 @@ METHOD get_first_open_travel.
       result = VALUE #( ).   " empty = no open travel
   ENDTRY.
 
-" ✅ CORRECT — dùng VALUE OPTIONAL cho case bình thường (không phải error)
+" ✅ CORRECT — use VALUE OPTIONAL for a normal case (not an error)
 METHOD get_first_open_travel.
   result = VALUE #( lt_travels[ status = 'O' ] OPTIONAL ).
-  " returns initial value nếu không tìm thấy — không cần TRY/CATCH
+  " returns the initial value if nothing is found — no TRY/CATCH needed
 ```
 
 ---
 
-### EX-AP-04 🟠 — RAISE EXCEPTION TYPE cx_root trực tiếp
+### EX-AP-04 🟠 — RAISE EXCEPTION TYPE cx_root directly
 
 ```abap
-" ❌ WRONG — cx_root quá generic, caller không biết catch gì
+" ❌ WRONG — syntax error (cx_root is abstract); also too generic for the caller
 IF lv_id IS INITIAL.
   RAISE EXCEPTION TYPE cx_root.
 ENDIF.
 
-" ✅ CORRECT — dùng specific exception class
+" ✅ CORRECT — use a specific exception class
 IF lv_id IS INITIAL.
   RAISE EXCEPTION TYPE zcx_invalid_parameter
     EXPORTING textid = zcx_invalid_parameter=>travel_id_empty.
@@ -696,17 +696,17 @@ ENDIF.
 
 ---
 
-### EX-AP-05 🟠 — Không chain exception khi wrap (mất root cause)
+### EX-AP-05 🟠 — Not chaining the exception when wrapping (root cause lost)
 
 ```abap
-" ❌ WRONG — root cause bị mất khi wrap
+" ❌ WRONG — the root cause is lost when wrapping
 TRY.
     lo_db->read( lv_id ).
   CATCH zcx_db_error INTO DATA(lx_db).
-    RAISE EXCEPTION TYPE zcx_business_error.   " ← lx_db bị mất!
+    RAISE EXCEPTION TYPE zcx_business_error.   " ← lx_db is lost!
 ENDTRY.
 
-" ✅ CORRECT — chain với PREVIOUS
+" ✅ CORRECT — chain with PREVIOUS
 TRY.
     lo_db->read( lv_id ).
   CATCH zcx_db_error INTO DATA(lx_db).
@@ -717,24 +717,24 @@ ENDTRY.
 
 ---
 
-### EX-AP-06 🟡 — CATCH với wrong order (parent trước specific)
+### EX-AP-06 🟡 — CATCH in the wrong order (parent before specific)
 
 ```abap
-" ❌ WRONG — zcx_validation unreachable vì cx_root bắt hết trước
+" ❌ WRONG — zcx_validation is unreachable because cx_root catches everything first
 TRY.
     validate_travel( ls_travel ).
-  CATCH cx_root INTO DATA(lx).         " bắt TẤT CẢ
+  CATCH cx_root INTO DATA(lx).         " catches EVERYTHING
     log_error( lx ).
-  CATCH zcx_travel_validation.         " DEAD CODE — không bao giờ reach
+  CATCH zcx_travel_validation.         " DEAD CODE — never reached
     " specific handling...
 ENDTRY.
 
-" ✅ CORRECT — specific trước, general sau
+" ✅ CORRECT — specific first, general after
 TRY.
     validate_travel( ls_travel ).
-  CATCH zcx_travel_validation INTO DATA(lx_val).   " specific trước
+  CATCH zcx_travel_validation INTO DATA(lx_val).   " specific first
     handle_validation( lx_val ).
-  CATCH cx_root INTO DATA(lx_any).                 " general sau
+  CATCH cx_root INTO DATA(lx_any).                 " general after
     log_unexpected( lx_any ).
     RAISE EXCEPTION lx_any.
 ENDTRY.
@@ -742,15 +742,15 @@ ENDTRY.
 
 ---
 
-### EX-AP-07 🟡 — Exception class tên sai prefix hoặc quá generic
+### EX-AP-07 🟡 — Exception class with the wrong prefix or a name that is too generic
 
 ```abap
-" ❌ WRONG — không theo naming convention
-CLASS zcl_error DEFINITION ...        " ← prefix ZCL_, không phải ZCX_
-CLASS zcx_error DEFINITION ...        " ← quá generic, không nói lên gì
-CLASS zcx_my_exception DEFINITION ... " ← 'my' không có nghĩa
+" ❌ WRONG — does not follow the naming convention
+CLASS zcl_error DEFINITION ...        " ← prefix ZCL_, not ZCX_
+CLASS zcx_error DEFINITION ...        " ← too generic, says nothing
+CLASS zcx_my_exception DEFINITION ... " ← 'my' carries no meaning
 
-" ✅ CORRECT — ZCX_ prefix, tên mô tả domain + loại lỗi
+" ✅ CORRECT — ZCX_ prefix, name describes the domain + error type
 CLASS zcx_travel_validation   DEFINITION ... " domain: travel, type: validation
 CLASS zcx_booking_not_found   DEFINITION ... " domain: booking, type: not_found
 CLASS zcx_payment_timeout     DEFINITION ... " domain: payment, type: timeout

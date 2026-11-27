@@ -1,9 +1,9 @@
 # RAP — EML Patterns
 
-Hướng dẫn đầy đủ về Entity Manipulation Language (EML): mọi cú pháp MODIFY/READ/COMMIT,
-component groups (%tky, %cid, %pid, %control), và patterns phổ biến trong behavior implementation.
+Complete guide to Entity Manipulation Language (EML): all MODIFY/READ/COMMIT syntax,
+component groups (%tky, %cid, %pid, %control), and common patterns in behavior implementations.
 
-> **Đọc file này khi:** có bất kỳ câu hỏi nào về EML syntax, %tky vs %key,
+> **Read this file when:** there is any question about EML syntax, %tky vs %key,
 > `IN LOCAL MODE`, `MODIFY ENTITIES`, `READ ENTITIES`, `COMMIT ENTITIES`,
 > `%cid`/`%cid_ref`, `%pid`, `%control`, mapped/failed/reported response.
 
@@ -11,105 +11,105 @@ component groups (%tky, %cid, %pid, %control), và patterns phổ biến trong b
 
 ## Table of Contents
 
-1. [EML Overview — Hai loại consumer](#1-eml-overview--hai-loại-consumer)
-2. [Component Groups — Bảng tra nhanh](#2-component-groups--bảng-tra-nhanh)
-3. [%tky vs %key — Khi nào dùng gì](#3-tky-vs-key--khi-nào-dùng-gì)
-4. [%cid và %cid_ref — Content ID](#4-cid-và-cid_ref--content-id)
+1. [EML Overview — Two types of consumer](#1-eml-overview--two-types-of-consumer)
+2. [Component Groups — Quick reference](#2-component-groups--quick-reference)
+3. [%tky vs %key — When to use which](#3-tky-vs-key--when-to-use-which)
+4. [%cid and %cid_ref — Content ID](#4-cid-and-cid_ref--content-id)
 5. [%pid — Preliminary ID (Late Numbering)](#5-pid--preliminary-id-late-numbering)
 6. [%control — Selective Field Update](#6-control--selective-field-update)
-7. [MODIFY ENTITIES — Tất cả variants](#7-modify-entities--tất-cả-variants)
-8. [READ ENTITIES — Tất cả variants](#8-read-entities--tất-cả-variants)
+7. [MODIFY ENTITIES — All variants](#7-modify-entities--all-variants)
+8. [READ ENTITIES — All variants](#8-read-entities--all-variants)
 9. [COMMIT ENTITIES — Patterns](#9-commit-entities--patterns)
-10. [IN LOCAL MODE — Khi nào bắt buộc](#10-in-local-mode--khi-nào-bắt-buộc)
+10. [IN LOCAL MODE — When it is mandatory](#10-in-local-mode--when-it-is-mandatory)
 11. [Response Parameters — mapped / failed / reported](#11-response-parameters--mapped--failed--reported)
-12. [EML trong handler methods — Patterns thực tế](#12-eml-trong-handler-methods--patterns-thực-tế)
-13. [EML bên ngoài RAP (Consumer pattern)](#13-eml-bên-ngoài-rap-consumer-pattern)
-14. [CONVERT KEY — Late numbering từ external consumer](#14-convert-key--late-numbering-từ-external-consumer)
+12. [EML in handler methods — Real-world patterns](#12-eml-in-handler-methods--real-world-patterns)
+13. [EML outside RAP (Consumer pattern)](#13-eml-outside-rap-consumer-pattern)
+14. [CONVERT KEY — Late numbering from an external consumer](#14-convert-key--late-numbering-from-an-external-consumer)
 15. [Anti-Patterns](#15-anti-patterns)
 16. [Sources](#16-sources)
 
 ---
 
-## 1. EML Overview — Hai loại consumer
+## 1. EML Overview — Two types of consumer
 
-EML được dùng ở **hai ngữ cảnh khác nhau** với quy tắc khác nhau:
+EML is used in **two different contexts** with different rules:
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  CONTEXT A: Bên trong RAP (behavior implementation)             │
-│  → Dùng IN LOCAL MODE                                           │
-│  → Truy cập transactional buffer trực tiếp                      │
-│  → COMMIT ENTITIES KHÔNG dùng (framework tự commit)             │
-│  → Dùng trong: action, determination, validation handlers       │
+│  CONTEXT A: Inside RAP (behavior implementation)                │
+│  → Use IN LOCAL MODE                                            │
+│  → Access the transactional buffer directly                     │
+│  → Do NOT use COMMIT ENTITIES (the framework commits itself)    │
+│  → Used in: action, determination, validation handlers          │
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│  CONTEXT B: Bên ngoài RAP (external consumer)                   │
-│  → KHÔNG có IN LOCAL MODE                                       │
-│  → Giao tiếp qua service layer                                  │
-│  → PHẢI dùng COMMIT ENTITIES để trigger save sequence           │
-│  → Dùng trong: report, job, test class, CAP, another class      │
+│  CONTEXT B: Outside RAP (external consumer)                     │
+│  → NO IN LOCAL MODE                                             │
+│  → Communicates through the service layer                       │
+│  → MUST use COMMIT ENTITIES to trigger the save sequence        │
+│  → Used in: report, job, test class, CAP, another class         │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Component Groups — Bảng tra nhanh
+## 2. Component Groups — Quick reference
 
-| Component | Type | Ý nghĩa | Có trong |
+| Component | Type | Meaning | Available in |
 |---|---|---|---|
-| `%key` | Component group | Primary key fields của entity | Mọi BDEF |
-| `%tky` | Component group | `%key` + `%is_draft` (transactional key) | Mọi BDEF (khuyến nghị dùng thay `%key`) |
+| `%key` | Component group | Primary key fields of the entity | Every BDEF |
+| `%tky` | Component group | `%key` + `%is_draft` (transactional key) | Every BDEF (recommended instead of `%key`) |
 | `%is_draft` | `ABP_BEHV_FLAG` | Draft instance = `mk-on`; Active = `mk-off` | Draft-enabled BOs |
-| `%cid` | `ABP_BEHV_CID` | Content ID — temporary ID trong 1 EML request | CREATE, CREATE BY |
-| `%cid_ref` | `ABP_BEHV_CID` | Reference tới `%cid` trong cùng EML request | UPDATE, DELETE, EXECUTE |
-| `%pid` | `ABP_BEHV_PID` | Preliminary ID — tồn tại đến khi save | Late numbering only |
+| `%cid` | `ABP_BEHV_CID` | Content ID — temporary ID within one EML request | CREATE, CREATE BY |
+| `%cid_ref` | `ABP_BEHV_CID` | Reference to a `%cid` in the same EML request | UPDATE, DELETE, EXECUTE |
+| `%pid` | `ABP_BEHV_PID` | Preliminary ID — exists until save | Late numbering only |
 | `%tmp` | Component group | Temporary key fields (late numbering) | Late numbering only |
 | `%pky` | Component group | `%pid` + `%tmp` (preliminary transactional key) | Late numbering only |
-| `%control` | Structure | Bitmask field nào được set (mk-on/mk-off) | MODIFY, READ |
+| `%control` | Structure | Bitmask of which fields are set (mk-on/mk-off) | MODIFY, READ |
 | `%op` | Structure | Operation type: `%op-%create`, `%op-%update` | Determination handlers |
 | `%param` | Structure | Action parameters | Action handlers |
 | `%target` | Table | Child entity records (CREATE BY association) | Association operations |
-| `%element` | Structure | Field highlight (mark field gây lỗi) | reported structure |
+| `%element` | Structure | Field highlight (marks the field that caused the error) | reported structure |
 | `%state_area` | String | Validation message namespace | reported structure |
 | `%msg` | `IF_ABAP_BEHV_MESSAGE` | Message instance | reported structure |
 
 ---
 
-## 3. %tky vs %key — Khi nào dùng gì
+## 3. %tky vs %key — When to use which
 
 ```
-Luôn dùng %tky thay vì %key → chuẩn bị cho draft sau này.
-Ngoại lệ duy nhất: khi BO chắc chắn không bao giờ có draft.
+Always use %tky instead of %key → be ready for draft later.
+The only exception: when the BO will definitely never have draft.
 ```
 
 ```abap
-" ✅ CORRECT — %tky: safe cho cả draft và non-draft
+" ✅ CORRECT — %tky: safe for both draft and non-draft
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel FIELDS ( OverallStatus )
-  WITH CORRESPONDING #( keys )   " keys chứa %tky
+  WITH CORRESPONDING #( keys )   " keys contain %tky
   RESULT DATA(lt_result).
 
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel UPDATE FIELDS ( OverallStatus )
   WITH VALUE #( FOR lt IN lt_result
-                ( %tky         = lt-%tky   " ← dùng %tky
+                ( %tky         = lt-%tky   " ← use %tky
                   OverallStatus = 'A' ) ).
 
-" ❌ WRONG — %key: thiếu %is_draft, sẽ lỗi khi enable draft sau
+" ❌ WRONG — %key: missing %is_draft, will fail when draft is enabled later
 WITH VALUE #( ( TravelId = lv_id   " ← hardcode key, missing %is_draft
                OverallStatus = 'A' ) )
 ```
 
-### %tky trong draft: tại sao quan trọng
+### %tky in draft: why it matters
 
 ```abap
-" Cùng business key TravelId = '0001' có thể tồn tại HAI instances:
+" The same business key TravelId = '0001' can exist as TWO instances:
 " → Draft:  %tky = ( TravelId = '0001', %is_draft = mk-on  )
 " → Active: %tky = ( TravelId = '0001', %is_draft = mk-off )
 
-" %key = '0001' → AMBIGUOUS: không biết draft hay active
-" %tky với %is_draft → UNAMBIGUOUS: xác định đúng instance
+" %key = '0001' → AMBIGUOUS: cannot tell draft from active
+" %tky with %is_draft → UNAMBIGUOUS: identifies the exact instance
 ```
 
 Source: https://sachinartani.com/blog/understanding-tky-in-sap-rap
@@ -117,27 +117,27 @@ Source: https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapderi
 
 ---
 
-## 4. %cid và %cid_ref — Content ID
+## 4. %cid and %cid_ref — Content ID
 
-**`%cid`** = temporary ID trong **1 EML request** (interaction phase). Dùng để:
-1. Identify newly created instance khi chưa có final key
-2. Reference instance đó trong operations tiếp theo của **cùng** EML statement
+**`%cid`** = temporary ID within **one EML request** (interaction phase). Used to:
+1. Identify a newly created instance that has no final key yet
+2. Reference that instance in later operations of the **same** EML statement
 
-**`%cid_ref`** = reference đến `%cid` đã khai báo trước đó trong cùng statement.
+**`%cid_ref`** = reference to a `%cid` declared earlier in the same statement.
 
 ```abap
-" Pattern: CREATE + UPDATE trong cùng một MODIFY statement
+" Pattern: CREATE + UPDATE in a single MODIFY statement
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
-  " Step 1: Create với %cid
+  " Step 1: Create with %cid
   ENTITY Travel
     CREATE FIELDS ( AgencyId BeginDate EndDate )
     WITH VALUE #(
-      ( %cid      = 'CID_TRAVEL_001'   " ← đặt CID
+      ( %cid      = 'CID_TRAVEL_001'   " ← set the CID
         AgencyId  = '000001'
         BeginDate = '20250101'
         EndDate   = '20250131' ) )
 
-  " Step 2: Create child, reference parent bằng %cid_ref
+  " Step 2: Create child, reference parent via %cid_ref
   ENTITY Travel
     CREATE BY \_Booking
     WITH VALUE #(
@@ -152,28 +152,28 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   FAILED   DATA(failed)
   REPORTED DATA(reported).
 
-" ⚠️ %cid scope: chỉ valid trong EML statement này
-" ⚠️ Sau khi MODIFY kết thúc: dùng mapped-travel để lấy key thực
+" ⚠️ %cid scope: only valid within this EML statement
+" ⚠️ After MODIFY ends: use mapped-travel to get the real key
 ```
 
-### strict(2) và %cid
+### strict(2) and %cid
 
 ```abap
-" strict(2) bắt buộc %cid phải được fill trong CREATE
+" strict(2) requires %cid to be filled in CREATE
 " ✅ CORRECT — strict(2): %cid mandatory
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel CREATE FIELDS ( AgencyId )
-  WITH VALUE #( ( %cid     = 'CID_001'   " ← bắt buộc
+  WITH VALUE #( ( %cid     = 'CID_001'   " ← mandatory
                   AgencyId = '000001' ) )
   MAPPED DATA(mapped) FAILED DATA(failed) REPORTED DATA(reported).
 
-" ✅ ALTERNATIVE — dùng AUTO FILL CID (khi không cần reference sau)
+" ✅ ALTERNATIVE — use AUTO FILL CID (when no later reference is needed)
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel CREATE AUTO FILL CID
   FIELDS ( AgencyId )
-  WITH VALUE #( ( AgencyId = '000001' ) )  " ← không cần fill %cid thủ công
+  WITH VALUE #( ( AgencyId = '000001' ) )  " ← no need to fill %cid manually
   MAPPED DATA(mapped) FAILED DATA(failed) REPORTED DATA(reported).
-" ⚠️ AUTO FILL CID: KHÔNG thể dùng %cid_ref sau đó
+" ⚠️ AUTO FILL CID: %cid_ref CANNOT be used afterwards
 ```
 
 Source: https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/abapmodify_entity_entities_fields.htm
@@ -183,27 +183,27 @@ Source: https://github.com/SAP-samples/abap-cheat-sheets/blob/main/08_EML_ABAP_f
 
 ## 5. %pid — Preliminary ID (Late Numbering)
 
-`%pid` khác `%cid`: tồn tại **qua save sequence** cho đến khi `adjust_numbers` gán final key.
+`%pid` differs from `%cid`: it exists **across the save sequence** until `adjust_numbers` assigns the final key.
 
 ```
-%cid  → valid chỉ trong 1 EML MODIFY request (interaction phase)
-%pid  → valid từ CREATE đến save_modified / adjust_numbers
-%tky  → bao gồm cả %pid khi late numbering: %tky = %pid + %tmp + %key
+%cid  → valid only within one EML MODIFY request (interaction phase)
+%pid  → valid from CREATE until save_modified / adjust_numbers
+%tky  → also includes %pid with late numbering: %tky = %pid + %tmp + %key
 ```
 
-### %pid trong behavior handler (provider side)
+### %pid in a behavior handler (provider side)
 
 ```abap
-" Trong CREATE handler của unmanaged BO với late numbering:
+" In the CREATE handler of an unmanaged BO with late numbering:
 METHOD create.
   LOOP AT entities INTO DATA(ls_entity).
-    " Chưa có final key → assign %pid làm temporary identifier
+    " No final key yet → assign %pid as a temporary identifier
     INSERT VALUE #(
       %cid  = ls_entity-%cid
       %pid  = cl_abap_behv=>mk-fresh_pid( )  " generate unique %pid
     ) INTO TABLE mapped-travel.
 
-    " Lưu vào buffer (chưa có TravelId thật)
+    " Store in the buffer (no real TravelId yet)
     INSERT VALUE #(
       %pid       = mapped-travel[ %cid = ls_entity-%cid ]-%pid
       AgencyId   = ls_entity-AgencyId
@@ -212,18 +212,18 @@ METHOD create.
   ENDLOOP.
 ENDMETHOD.
 
-" Trong adjust_numbers (save sequence):
+" In adjust_numbers (save sequence):
 METHOD adjust_numbers.
-  " Đổi %pid → final key (TravelId từ number range)
+  " Replace %pid → final key (TravelId from number range)
   LOOP AT mapped-travel INTO DATA(ls_mapped)
-    WHERE TravelId IS INITIAL.   " chỉ xử lý chưa có key
+    WHERE TravelId IS INITIAL.   " only process instances without a key
 
-    " Lấy number range
+    " Get the number range
     cl_numberrange_runtime=>number_get(
       EXPORTING nr_range_nr = '01' object = 'Z_TRAVEL' quantity = 1
       IMPORTING number = DATA(lv_num) ).
 
-    " Gán final key cho instance
+    " Assign the final key to the instance
     ls_mapped-TravelId = lv_num.
     MODIFY TABLE mapped-travel FROM ls_mapped.
   ENDLOOP.
@@ -237,19 +237,19 @@ Source: https://community.sap.com/t5/technology-q-a/abap-rap-late-numbering-how-
 
 ## 6. %control — Selective Field Update
 
-`%control` là bitmask xác định field nào được consumer set trong request.
-**Luôn check `%control` trong UPDATE** để tránh overwrite field không được thay đổi.
+`%control` is a bitmask that identifies which fields the consumer set in the request.
+**Always check `%control` in UPDATE** to avoid overwriting fields that were not changed.
 
 ```abap
 " %control values:
-" if_abap_behv=>mk-on  (= 'X') → field được consumer set (hãy xử lý)
-" if_abap_behv=>mk-off (= ' ') → field KHÔNG được set (bỏ qua)
+" if_abap_behv=>mk-on  (= 'X') → field was set by the consumer (process it)
+" if_abap_behv=>mk-off (= ' ') → field was NOT set (skip it)
 
-" ✅ CORRECT — check %control trong determination/action
+" ✅ CORRECT — check %control in determination/action
 METHOD recalculatePrice.
   LOOP AT keys INTO DATA(ls_key).
 
-    " Chỉ đọc fields cần thiết
+    " Read only the fields that are needed
     READ ENTITIES OF z_i_travel IN LOCAL MODE
       ENTITY Travel FIELDS ( BookingFee CurrencyCode Discount )
       WITH CORRESPONDING #( keys )
@@ -258,27 +258,27 @@ METHOD recalculatePrice.
     LOOP AT lt_travels INTO DATA(ls_travel).
       DATA(lv_new_price) = ls_travel-BookingFee * ( 1 - ls_travel-Discount / 100 ).
 
-      " Update chỉ field TotalPrice — explicit FIELDS list
+      " Update only the TotalPrice field — explicit FIELDS list
       MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
         ENTITY Travel
-        UPDATE FIELDS ( TotalPrice )   " ← chỉ update field này
+        UPDATE FIELDS ( TotalPrice )   " ← update only this field
         WITH VALUE #( ( %tky       = ls_travel-%tky
                         TotalPrice = lv_new_price ) ).
     ENDLOOP.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — check %control khi nhận UPDATE entities (unmanaged)
+" ✅ CORRECT — check %control when receiving UPDATE entities (unmanaged)
 METHOD save_modified.
   LOOP AT update-travel INTO DATA(ls_update).
-    " Chỉ gọi BAPI update nếu field thực sự được thay đổi
+    " Call the BAPI update only if the field was actually changed
     IF ls_update-%control-OverallStatus = if_abap_behv=>mk-on.
-      " OverallStatus đã thay đổi → update BAPI
+      " OverallStatus changed → update BAPI
       CALL FUNCTION 'BAPI_TRAVEL_UPDATE'
         EXPORTING status = ls_update-OverallStatus.
     ENDIF.
     IF ls_update-%control-EndDate = if_abap_behv=>mk-on.
-      " EndDate đã thay đổi → update BAPI
+      " EndDate changed → update BAPI
       CALL FUNCTION 'BAPI_TRAVEL_CHANGE_DATE'
         EXPORTING end_date = ls_update-EndDate.
     ENDIF.
@@ -286,28 +286,28 @@ METHOD save_modified.
 ENDMETHOD.
 ```
 
-### %control trong READ — Request specific fields
+### %control in READ — Request specific fields
 
 ```abap
-" Consumer dùng %control để chỉ định field muốn đọc:
+" The consumer uses %control to specify which fields to read:
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
-  FIELDS ( TravelId AgencyId BeginDate )  " ← chỉ đọc 3 fields này
+  FIELDS ( TravelId AgencyId BeginDate )  " ← read only these 3 fields
   WITH CORRESPONDING #( keys )
   RESULT DATA(lt_result).
 
-" Provider nhận %control với mk-on cho 3 fields, mk-off cho phần còn lại
-" Provider CHỈ cần populate 3 fields đó trong RESULT
+" The provider receives %control with mk-on for the 3 fields, mk-off for the rest
+" The provider ONLY needs to populate those 3 fields in RESULT
 ```
 
 ---
 
-## 7. MODIFY ENTITIES — Tất cả variants
+## 7. MODIFY ENTITIES — All variants
 
 ### 7.1 CREATE
 
 ```abap
-" Variant 1: FIELDS ... WITH (khuyến nghị — explicit field list)
+" Variant 1: FIELDS ... WITH (recommended — explicit field list)
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
   CREATE FIELDS ( AgencyId BeginDate EndDate BookingFee CurrencyCode )
@@ -322,7 +322,7 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   FAILED   DATA(failed)
   REPORTED DATA(reported).
 
-" Variant 2: FROM (toàn bộ fields + %control)
+" Variant 2: FROM (all fields + %control)
 DATA lt_create TYPE TABLE FOR CREATE z_i_travel\\Travel.
 lt_create = VALUE #(
   ( %cid                      = 'CID_002'
@@ -339,7 +339,7 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 ### 7.2 UPDATE
 
 ```abap
-" ✅ CORRECT — FIELDS: chỉ update fields được khai báo
+" ✅ CORRECT — FIELDS: update only the declared fields
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
   UPDATE FIELDS ( OverallStatus )
@@ -348,13 +348,13 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
                   OverallStatus = 'A' ) )
   REPORTED DATA(reported).
 
-" ✅ CORRECT — FROM: dùng %control để chỉ định field nào được update
+" ✅ CORRECT — FROM: use %control to specify which fields are updated
 DATA lt_update TYPE TABLE FOR UPDATE z_i_travel\\Travel.
 lt_update = VALUE #(
   ( %tky                        = ls_travel-%tky
     OverallStatus                = 'R'
     %control-OverallStatus       = if_abap_behv=>mk-on
-    " Các field không có mk-on sẽ KHÔNG bị overwrite
+    " Fields without mk-on will NOT be overwritten
   ) ).
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel UPDATE FROM lt_update
@@ -396,7 +396,7 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 ### 7.5 CREATE BY association (header + item together)
 
 ```abap
-" Tạo header + item cùng lúc bằng CREATE BY \_association
+" Create header + items together with CREATE BY \_association
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   " 1. Create Travel header
   ENTITY Travel
@@ -407,11 +407,11 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
       BeginDate = '20250101'
       EndDate   = '20250131' ) )
 
-  " 2. Create Booking items — reference header bằng %cid_ref
+  " 2. Create Booking items — reference the header via %cid_ref
   ENTITY Travel
   CREATE BY \_Booking
   WITH VALUE #(
-    ( %cid_ref = 'CID_TRAVEL_1'   " ← link tới header
+    ( %cid_ref = 'CID_TRAVEL_1'   " ← link to the header
       %target  = VALUE #(
         ( %cid        = 'CID_BOOK_1'
           BookingId   = '001'
@@ -427,39 +427,39 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 
 ---
 
-## 8. READ ENTITIES — Tất cả variants
+## 8. READ ENTITIES — All variants
 
-### 8.1 FIELDS ... WITH CORRESPONDING (phổ biến nhất)
+### 8.1 FIELDS ... WITH CORRESPONDING (most common)
 
 ```abap
-" ✅ Pattern chuẩn — dùng trong hầu hết handler methods
+" ✅ Standard pattern — used in most handler methods
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
   FIELDS ( TravelId AgencyId BeginDate EndDate OverallStatus )
-  WITH CORRESPONDING #( keys )   " ← keys từ method parameter
+  WITH CORRESPONDING #( keys )   " ← keys from the method parameter
   RESULT DATA(lt_travels)
   FAILED DATA(failed).
 
-" Duyệt kết quả
+" Iterate over the result
 LOOP AT lt_travels INTO DATA(ls_travel).
-  " xử lý...
+  " process...
 ENDLOOP.
 ```
 
 ### 8.2 ALL FIELDS
 
 ```abap
-" Đọc toàn bộ fields — dùng khi cần nhiều fields hoặc không biết trước
+" Read all fields — use when many fields are needed or they are not known in advance
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel ALL FIELDS
   WITH CORRESPONDING #( keys )
   RESULT DATA(lt_travels).
 ```
 
-### 8.3 BY Association (đọc child từ parent key)
+### 8.3 BY Association (read children from the parent key)
 
 ```abap
-" Đọc Booking items từ Travel key
+" Read Booking items from the Travel key
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
   BY \_Booking
@@ -469,10 +469,10 @@ READ ENTITIES OF z_i_travel IN LOCAL MODE
   FAILED DATA(failed).
 ```
 
-### 8.4 Đọc nhiều entities cùng lúc
+### 8.4 Reading several entities at once
 
 ```abap
-" Đọc Travel + Booking trong 1 READ statement
+" Read Travel + Booking in one READ statement
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel
   FIELDS ( TravelId OverallStatus )
@@ -488,10 +488,10 @@ READ ENTITIES OF z_i_travel IN LOCAL MODE
   FAILED DATA(failed).
 ```
 
-### 8.5 READ với explicit key (không dùng corresponding)
+### 8.5 READ with an explicit key (without CORRESPONDING)
 
 ```abap
-" Khi cần đọc specific instance theo key cố định
+" When a specific instance must be read by a fixed key
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel FIELDS ( OverallStatus )
   WITH VALUE #( ( %tky-%key-TravelId = lv_travel_id
@@ -499,51 +499,51 @@ READ ENTITIES OF z_i_travel IN LOCAL MODE
   RESULT DATA(lt_result).
 ```
 
-> ⚠️ **Không dùng SELECT từ DB trong validation/determination**:
-> SELECT đọc data cũ từ DB, không phản ánh changes trong transactional buffer.
-> Luôn dùng `READ ENTITIES IN LOCAL MODE` để đọc current buffer state.
+> ⚠️ **Do not use SELECT from the DB in validation/determination**:
+> SELECT reads old data from the DB and does not reflect changes in the transactional buffer.
+> Always use `READ ENTITIES IN LOCAL MODE` to read the current buffer state.
 
 ---
 
 ## 9. COMMIT ENTITIES — Patterns
 
-`COMMIT ENTITIES` chỉ dùng ở **Context B** (external consumer, ngoài RAP provider).
+`COMMIT ENTITIES` is used only in **Context B** (external consumer, outside the RAP provider).
 
 ### 9.1 Basic COMMIT
 
 ```abap
-" Sau khi MODIFY xong → trigger save sequence
+" After MODIFY is done → trigger the save sequence
 COMMIT ENTITIES
   RESPONSE OF z_i_travel
   FAILED   DATA(commit_failed)
   REPORTED DATA(commit_reported).
 
-" Luôn check sy-subrc và failed sau commit
+" Always check sy-subrc and failed after commit
 IF sy-subrc <> 0 OR commit_failed IS NOT INITIAL.
   " Handle commit failure
   LOOP AT commit_reported-travel INTO DATA(ls_msg).
-    " Hiển thị error messages
+    " Show error messages
   ENDLOOP.
 ENDIF.
 ```
 
-### 9.2 COMMIT ENTITIES BEGIN/END — Late Numbering (lấy final key)
+### 9.2 COMMIT ENTITIES BEGIN/END — Late Numbering (get the final key)
 
 ```abap
-" Dùng khi cần lấy final key sau khi save (late numbering BOs)
+" Use when the final key is needed after save (late numbering BOs)
 COMMIT ENTITIES BEGIN
   RESPONSE OF z_i_travel
   FAILED   DATA(commit_failed)
   REPORTED DATA(commit_reported).
 
 IF sy-subrc = 0 AND commit_failed IS INITIAL.
-  " Trong scope BEGIN/END: convert %pid → final key
+  " Within the BEGIN/END scope: convert %pid → final key
   LOOP AT mapped-travel ASSIGNING FIELD-SYMBOL(<mapped>).
     CONVERT KEY OF z_i_travel
       FROM <mapped>-%pid     " preliminary ID
       TO DATA(ls_final_key). " final key structure
 
-    " ls_final_key-TravelId = document number được assign bởi backend
+    " ls_final_key-TravelId = document number assigned by the backend
     DATA(lv_travel_id) = ls_final_key-TravelId.
   ENDLOOP.
 ENDIF.
@@ -554,20 +554,20 @@ COMMIT ENTITIES END.
 ### 9.3 COMMIT ENTITIES IN SIMULATION MODE
 
 ```abap
-" Validate toàn bộ save sequence mà không thực sự persist
+" Validate the whole save sequence without actually persisting
 COMMIT ENTITIES IN SIMULATION MODE
   RESPONSE OF z_i_travel
   FAILED   DATA(sim_failed)
   REPORTED DATA(sim_reported).
 
 IF sim_failed IS INITIAL.
-  " Không có lỗi → safe to commit for real
+  " No errors → safe to commit for real
   COMMIT ENTITIES
     RESPONSE OF z_i_travel
     FAILED   DATA(failed)
     REPORTED DATA(reported).
 ELSE.
-  " Có lỗi → hiển thị cho user, không commit
+  " Errors → show them to the user, do not commit
   ROLLBACK ENTITIES.
 ENDIF.
 ```
@@ -575,32 +575,32 @@ ENDIF.
 ### 9.4 ROLLBACK ENTITIES
 
 ```abap
-" Hủy toàn bộ changes trong transactional buffer
+" Discard all changes in the transactional buffer
 ROLLBACK ENTITIES.
-" (chỉ dùng trong external consumer — Context B)
+" (use only in an external consumer — Context B)
 ```
 
 ---
 
-## 10. IN LOCAL MODE — Khi nào bắt buộc
+## 10. IN LOCAL MODE — When it is mandatory
 
 ```
 IN LOCAL MODE:
   → Bypass service layer (projection, authorization check)
-  → Truy cập transactional buffer trực tiếp
-  → PHẢI dùng trong behavior implementation (handler/saver)
-  → Tránh infinite loop khi BO gọi lại chính nó
+  → Access the transactional buffer directly
+  → MUST be used in behavior implementations (handler/saver)
+  → Avoids an infinite loop when the BO calls itself again
 
 WITHOUT IN LOCAL MODE:
-  → Đi qua full service stack (authorization, validation, etc.)
-  → Dùng khi gọi BO khác từ bên ngoài hoặc khi muốn full stack
-  → ĐẶC BIỆT: KHÔNG dùng trong handler method của chính BO đó
+  → Goes through the full service stack (authorization, validation, etc.)
+  → Use when calling another BO from outside or when the full stack is wanted
+  → ESPECIALLY: do NOT use in a handler method of the BO itself
 ```
 
 ```abap
-" ✅ CORRECT — IN LOCAL MODE trong handler
+" ✅ CORRECT — IN LOCAL MODE in a handler
 METHOD setStatusOnCreate.
-  MODIFY ENTITIES OF z_i_travel IN LOCAL MODE   " ← bắt buộc
+  MODIFY ENTITIES OF z_i_travel IN LOCAL MODE   " ← mandatory
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH VALUE #( FOR key IN keys
                   ( %tky         = key-%tky
@@ -609,15 +609,15 @@ METHOD setStatusOnCreate.
   reported = CORRESPONDING #( DEEP reported ).
 ENDMETHOD.
 
-" ❌ WRONG — thiếu IN LOCAL MODE → infinite loop hoặc authorization fail
+" ❌ WRONG — missing IN LOCAL MODE → infinite loop or authorization failure
 METHOD setStatusOnCreate.
-  MODIFY ENTITIES OF z_i_travel   " ← thiếu IN LOCAL MODE → LOOP hoặc DUMP
+  MODIFY ENTITIES OF z_i_travel   " ← missing IN LOCAL MODE → LOOP or DUMP
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH VALUE #( ... ).
 ENDMETHOD.
 
-" ❌ WRONG — IN LOCAL MODE trong READ của saver class
-" (save sequence không có buffer access qua IN LOCAL MODE)
+" ❌ WRONG — IN LOCAL MODE in a READ of the saver class
+" (the save sequence has no buffer access via IN LOCAL MODE)
 METHOD save_modified.
   READ ENTITIES OF z_i_travel IN LOCAL MODE   " ← DUMP in save_modified!
     ENTITY Travel ALL FIELDS WITH CORRESPONDING #( create-travel )
@@ -625,23 +625,23 @@ METHOD save_modified.
 ENDMETHOD.
 ```
 
-> 🔴 **Critical**: `READ ENTITIES IN LOCAL MODE` trong `save_modified` → DUMP.
-> Nếu cần data trong `save_modified` → đọc từ DB (`SELECT`) hoặc
-> dùng `finalize` (trước save) để chuẩn bị data.
+> 🔴 **Critical**: `READ ENTITIES IN LOCAL MODE` in `save_modified` → DUMP.
+> If data is needed in `save_modified` → read it from the DB (`SELECT`) or
+> use `finalize` (before save) to prepare the data.
 
 ---
 
 ## 11. Response Parameters — mapped / failed / reported
 
-### 11.1 Ý nghĩa
+### 11.1 Meaning
 
-| Parameter | Ý nghĩa | Khi nào có |
+| Parameter | Meaning | When present |
 |---|---|---|
-| `mapped` | Mapping %cid → key thực; hoặc instances được xử lý thành công | Sau MODIFY CREATE |
-| `failed` | Instances bị lỗi — framework/OData sẽ không persist chúng | Khi operation fail |
-| `reported` | Messages gắn với instances — hiển thị trên Fiori UI | Khi cần thông báo cho user |
+| `mapped` | Mapping %cid → real key; or instances processed successfully | After MODIFY CREATE |
+| `failed` | Instances with errors — the framework/OData will not persist them | When an operation fails |
+| `reported` | Messages attached to instances — shown on the Fiori UI | When the user needs to be informed |
 
-### 11.2 Cách đọc mapped sau CREATE
+### 11.2 How to read mapped after CREATE
 
 ```abap
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
@@ -649,26 +649,26 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   WITH VALUE #( ( %cid = 'CID_001' AgencyId = '000001' ) )
   MAPPED DATA(mapped) FAILED DATA(failed) REPORTED DATA(reported).
 
-" Lấy key thực từ mapped (nếu early numbering — key đã có)
+" Get the real key from mapped (early numbering — the key already exists)
 DATA(lv_new_key) = mapped-travel[ %cid = 'CID_001' ]-TravelId.
 
-" Lấy %pid từ mapped (nếu late numbering — chưa có final key)
+" Get %pid from mapped (late numbering — no final key yet)
 DATA(lv_pid) = mapped-travel[ %cid = 'CID_001' ]-%pid.
 ```
 
-### 11.3 Cách build failed + reported đúng
+### 11.3 How to build failed + reported correctly
 
 ```abap
-" Pattern chuẩn: failed + reported phải ĐỒNG BỘ
-" Mỗi entry trong failed phải có entry tương ứng trong reported
+" Standard pattern: failed + reported must be IN SYNC
+" Every entry in failed must have a corresponding entry in reported
 
 LOOP AT lt_travels INTO DATA(ls_travel).
   IF ls_travel-BeginDate IS INITIAL.
 
-    " 1. Add to failed (instance bị lỗi)
+    " 1. Add to failed (the instance has an error)
     APPEND VALUE #( %tky = ls_travel-%tky ) TO failed-travel.
 
-    " 2. Add to reported (message cho user)
+    " 2. Add to reported (message for the user)
     APPEND VALUE #(
       %tky               = ls_travel-%tky
       %state_area        = 'VALIDATE_DATES'        " unique per validation
@@ -681,23 +681,23 @@ LOOP AT lt_travels INTO DATA(ls_travel).
 ENDLOOP.
 ```
 
-### 11.4 Propagate reported từ sub-operation
+### 11.4 Propagate reported from a sub-operation
 
 ```abap
-" Khi gọi EML sub-operation và muốn propagate errors lên
+" When calling an EML sub-operation and wanting to propagate errors upward
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel UPDATE FIELDS ( OverallStatus )
   WITH VALUE #( ... )
   REPORTED DATA(update_reported).
 
-" Propagate với DEEP corresponding (giữ nguyên structure nested)
+" Propagate with DEEP corresponding (keeps the nested structure)
 reported = CORRESPONDING #( DEEP update_reported ).
 ```
 
 ### 11.5 new_message vs new_message_with_text
 
 ```abap
-" new_message: dùng khi có message class trong SE91
+" new_message: use when a message class exists in SE91
 APPEND VALUE #(
   %tky = ls_travel-%tky
   %msg = new_message(
@@ -710,7 +710,7 @@ APPEND VALUE #(
     v4       = '' )                  " placeholder &4
 ) TO reported-travel.
 
-" new_message_with_text: dùng khi chưa có message class (prototyping)
+" new_message_with_text: use when there is no message class yet (prototyping)
 APPEND VALUE #(
   %tky = ls_travel-%tky
   %msg = new_message_with_text(
@@ -721,13 +721,13 @@ APPEND VALUE #(
 
 ---
 
-## 12. EML trong handler methods — Patterns thực tế
+## 12. EML in handler methods — Real-world patterns
 
 ### 12.1 Action — standard pattern
 
 ```abap
 METHOD acceptTravel.
-  " Step 1: READ current state từ buffer
+  " Step 1: READ current state from the buffer
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId OverallStatus )
     WITH CORRESPONDING #( keys )
@@ -775,7 +775,7 @@ ENDMETHOD.
 ```abap
 METHOD setStatusOnCreate.
   " Determination: on modify { create; }
-  " → keys chứa chỉ những instances vừa được CREATE
+  " → keys contain only the instances that were just CREATEd
 
   MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
@@ -791,7 +791,7 @@ METHOD setAdminFields.
   DATA(lv_now)  = cl_abap_context_info=>get_system_time_utclong( ).
   DATA(lv_user) = cl_abap_context_info=>get_user_alias( ).
 
-  " Read để biết operation type
+  " Read to find out the operation type
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId )
     WITH CORRESPONDING #( keys )
@@ -807,7 +807,7 @@ METHOD setAdminFields.
         LocalLastChangedAt  = lv_now
         LastChangedAt       = lv_now
         LastChangedBy       = lv_user
-        " CreatedBy/At chỉ set khi CREATE:
+        " CreatedBy/At are set only on CREATE:
         CreatedBy           = COND #( WHEN lt-%op-%create = if_abap_behv=>mk-on
                                       THEN lv_user )
         CreatedAt           = COND #( WHEN lt-%op-%create = if_abap_behv=>mk-on
@@ -821,20 +821,20 @@ ENDMETHOD.
 
 ```abap
 METHOD validateDates.
-  " Step 1: READ từ buffer (KHÔNG dùng SELECT!)
+  " Step 1: READ from the buffer (do NOT use SELECT!)
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId BeginDate EndDate )
     WITH CORRESPONDING #( keys )
     RESULT DATA(lt_travels).
 
   LOOP AT lt_travels INTO DATA(ls_travel).
-    " Step 2: Clear state area (xóa messages cũ từ lần save trước)
+    " Step 2: Clear the state area (remove old messages from the previous save)
     APPEND VALUE #(
       %tky        = ls_travel-%tky
       %state_area = 'VALIDATE_DATES'
     ) TO reported-travel.
 
-    " Step 3: Validate và report lỗi
+    " Step 3: Validate and report errors
     IF ls_travel-BeginDate IS INITIAL.
       APPEND VALUE #( %tky = ls_travel-%tky ) TO failed-travel.
       APPEND VALUE #(
@@ -862,9 +862,9 @@ ENDMETHOD.
 
 ---
 
-## 13. EML bên ngoài RAP (Consumer pattern)
+## 13. EML outside RAP (Consumer pattern)
 
-Dùng trong: report, background job, test class, CAP Node.js (via RFC/OData), class helper.
+Used in: report, background job, test class, CAP Node.js (via RFC/OData), helper class.
 
 ```abap
 " Pattern: Create → Check → Commit → Read final result
@@ -934,13 +934,13 @@ ENDCLASS.
 
 ---
 
-## 14. CONVERT KEY — Late numbering từ external consumer
+## 14. CONVERT KEY — Late numbering from an external consumer
 
-Dùng khi gọi SAP standard released BO có late numbering (e.g. `I_PurchaseRequisitionTP`,
+Used when calling an SAP standard released BO with late numbering (e.g. `I_PurchaseRequisitionTP`,
 `I_PurchaseOrderTP_2`, `R_ServiceEntrySheetTP`).
 
 ```abap
-" Pattern: Gọi standard BO với late numbering → lấy document number
+" Pattern: Call a standard BO with late numbering → get the document number
 
 " Step 1: CREATE
 MODIFY ENTITIES OF i_purchaserequisitiontp
@@ -969,7 +969,7 @@ IF failed IS NOT INITIAL.
   RETURN.
 ENDIF.
 
-" Step 2: COMMIT BEGIN/END để lấy final key
+" Step 2: COMMIT BEGIN/END to get the final key
 COMMIT ENTITIES BEGIN
   RESPONSE OF i_purchaserequisitiontp
   FAILED   DATA(commit_failed)
@@ -979,7 +979,7 @@ IF sy-subrc = 0 AND commit_failed IS INITIAL.
   " Step 3: CONVERT KEY — %pid → final document number
   LOOP AT mapped-purchaserequisition ASSIGNING FIELD-SYMBOL(<pr>).
     CONVERT KEY OF i_purchaserequisitiontp
-      FROM TEMPORARY <pr>   " TEMPORARY: dùng %tmp khi không có %pid
+      FROM TEMPORARY <pr>   " TEMPORARY: uses %tmp when there is no %pid
       TO DATA(ls_final).
 
     DATA(lv_pr_number) = ls_final-PurchaseRequisition.
@@ -990,8 +990,8 @@ COMMIT ENTITIES END.
 ```
 
 > ℹ️ `FROM TEMPORARY` vs `FROM <pid>`:
-> - `FROM TEMPORARY <mapped_entry>` → dùng khi instance được tạo trong cùng transaction
-> - `FROM <pid>` → dùng khi có %pid explicit từ mapped
+> - `FROM TEMPORARY <mapped_entry>` → use when the instance was created in the same transaction
+> - `FROM <pid>` → use when an explicit %pid is available from mapped
 >
 > Source: https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapemlcommit_entities_late.htm
 
@@ -999,17 +999,17 @@ COMMIT ENTITIES END.
 
 ## 15. Anti-Patterns
 
-### ❌ AP-EML-01: SELECT từ DB thay vì READ ENTITIES trong validation
+### ❌ AP-EML-01: SELECT from the DB instead of READ ENTITIES in a validation
 
 ```abap
-" ❌ WRONG — đọc data cũ từ DB, không thấy changes trong buffer
+" ❌ WRONG — reads old data from the DB, does not see changes in the buffer
 METHOD validateDates.
   LOOP AT keys INTO DATA(ls_key).
     SELECT SINGLE begindate enddate
       FROM ztravel
       WHERE travel_id = @ls_key-TravelId
       INTO @DATA(ls_data).
-    " ls_data có thể KHÔNG phản ánh changes vừa làm!
+    " ls_data may NOT reflect the changes just made!
   ENDLOOP.
 ENDMETHOD.
 
@@ -1024,7 +1024,7 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EML-02: MODIFY ENTITIES trong READ handler
+### ❌ AP-EML-02: MODIFY ENTITIES in a READ handler
 
 ```abap
 " ❌ WRONG — side-effect violation → DUMP
@@ -1034,7 +1034,7 @@ METHOD read.
       ENTITY Travel ALL FIELDS WITH CORRESPONDING #( keys )
       RESULT DATA(lt_result).
 
-    " Tự động cập nhật LastRead time? SAI!
+    " Automatically updating the LastRead time? WRONG!
     MODIFY ENTITIES OF z_i_travel IN LOCAL MODE   " ← DUMP
       ENTITY Travel UPDATE FIELDS ( LastReadAt )
       WITH VALUE #( ( %tky = ls_key-%tky LastReadAt = utclong_current( ) ) ).
@@ -1044,15 +1044,15 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EML-03: Thiếu IN LOCAL MODE trong handler → Infinite loop
+### ❌ AP-EML-03: Missing IN LOCAL MODE in a handler → Infinite loop
 
 ```abap
-" ❌ WRONG — gọi lại service layer của chính mình
+" ❌ WRONG — calls its own service layer again
 METHOD setStatusOnCreate.
-  MODIFY ENTITIES OF z_i_travel   " ← thiếu IN LOCAL MODE
+  MODIFY ENTITIES OF z_i_travel   " ← missing IN LOCAL MODE
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH VALUE #( ... ).
-  " Triggers toàn bộ service stack lại → setStatusOnCreate bị gọi lại → infinite loop
+  " Triggers the whole service stack again → setStatusOnCreate is called again → infinite loop
 ENDMETHOD.
 
 " ✅ CORRECT
@@ -1065,10 +1065,10 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EML-04: READ ENTITIES IN LOCAL MODE trong save_modified
+### ❌ AP-EML-04: READ ENTITIES IN LOCAL MODE in save_modified
 
 ```abap
-" ❌ WRONG — saver class không có buffer access
+" ❌ WRONG — the saver class has no buffer access
 METHOD save_modified.
   READ ENTITIES OF z_i_travel IN LOCAL MODE   " ← DUMP in save_modified
     ENTITY Travel ALL FIELDS
@@ -1076,10 +1076,10 @@ METHOD save_modified.
     RESULT DATA(lt_data).
 ENDMETHOD.
 
-" ✅ CORRECT — dùng data được truyền vào save_modified
+" ✅ CORRECT — use the data passed into save_modified
 METHOD save_modified.
   LOOP AT create-travel INTO DATA(ls_create).
-    " ls_create đã chứa tất cả fields từ transactional buffer
+    " ls_create already contains all fields from the transactional buffer
     CALL FUNCTION 'MY_BAPI'
       EXPORTING data = ls_create-...
   ENDLOOP.
@@ -1088,10 +1088,10 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EML-05: Không clear %state_area → messages cũ tích lũy
+### ❌ AP-EML-05: Not clearing %state_area → old messages accumulate
 
 ```abap
-" ❌ WRONG — messages từ lần save trước không bị xóa
+" ❌ WRONG — messages from the previous save are not removed
 METHOD validateDates.
   LOOP AT lt_travels INTO DATA(ls_travel).
     IF ls_travel-EndDate < ls_travel-BeginDate.
@@ -1105,7 +1105,7 @@ METHOD validateDates.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — clear state_area đầu tiên, dù có lỗi hay không
+" ✅ CORRECT — clear state_area first, whether or not there is an error
 METHOD validateDates.
   LOOP AT lt_travels INTO DATA(ls_travel).
     " Always append state_area clear entry FIRST
@@ -1128,10 +1128,10 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EML-06: Dùng %key thay vì %tky trong draft-enabled BO
+### ❌ AP-EML-06: Using %key instead of %tky in a draft-enabled BO
 
 ```abap
-" ❌ WRONG — %key không chứa %is_draft → ambiguous trong draft BO
+" ❌ WRONG — %key does not contain %is_draft → ambiguous in a draft BO
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel UPDATE FIELDS ( OverallStatus )
   WITH VALUE #( ( %key-TravelId = lv_id   " ← ambiguous!
@@ -1147,21 +1147,21 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 
 ---
 
-### ❌ AP-EML-07: AUTO FILL CID rồi dùng %cid_ref
+### ❌ AP-EML-07: AUTO FILL CID followed by %cid_ref
 
 ```abap
-" ❌ WRONG — AUTO FILL CID không cho phép dùng %cid_ref sau
+" ❌ WRONG — AUTO FILL CID does not allow using %cid_ref afterwards
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel CREATE AUTO FILL CID
   FIELDS ( AgencyId ) WITH VALUE #( ( AgencyId = '000001' ) )
 
   ENTITY Travel CREATE BY \_Booking
   WITH VALUE #(
-    ( %cid_ref = ???   " ← không biết %cid được auto-generated là gì!
+    ( %cid_ref = ???   " ← we do not know what the auto-generated %cid is!
       %target  = VALUE #( ... ) ) )
   MAPPED DATA(mapped) FAILED DATA(failed) REPORTED DATA(reported).
 
-" ✅ CORRECT — fill %cid thủ công khi cần %cid_ref
+" ✅ CORRECT — fill %cid manually when %cid_ref is needed
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel CREATE FIELDS ( AgencyId )
   WITH VALUE #( ( %cid = 'CID_TRAVEL_1'   " ← manual %cid
@@ -1178,19 +1178,19 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 
 ## 16. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
-| SAP Help — EML Overview | https://help.sap.com/docs/abap-cloud/abap-rap/entity-manipulation-language-eml | Tổng quan EML |
+| SAP Help — EML Overview | https://help.sap.com/docs/abap-cloud/abap-rap/entity-manipulation-language-eml | EML overview |
 | SAP Help — %cid | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapderived_types_cid.htm | %cid, %cid_ref, AUTO FILL CID |
 | SAP Help — %pid | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapderived_types_pid.htm | %pid, late numbering |
 | SAP Help — MODIFY ENTITY fields | https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/abapmodify_entity_entities_fields.htm | MODIFY variants + AUTO FILL CID |
 | SAP Help — COMMIT ENTITIES BEGIN/END | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapemlcommit_entities_late.htm | COMMIT + CONVERT KEY |
 | SAP Help — IN LOCAL MODE | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abapin_local_mode.htm | IN LOCAL MODE semantics |
-| ABAP Cheat Sheets — EML | https://github.com/SAP-samples/abap-cheat-sheets/blob/main/08_EML_ABAP_for_RAP.md | Complete EML reference với examples |
+| ABAP Cheat Sheets — EML | https://github.com/SAP-samples/abap-cheat-sheets/blob/main/08_EML_ABAP_for_RAP.md | Complete EML reference with examples |
 | ABAP Cheat Sheets — BDL | https://github.com/SAP-samples/abap-cheat-sheets/blob/main/36_RAP_Behavior_Definition_Language.md | BDEF syntax reference |
 | Sachin Artani — %tky deep dive | https://sachinartani.com/blog/understanding-tky-in-sap-rap | %tky vs %key, draft scenarios |
 | abapeur.fr — EML Part I | https://abapeur.fr/en/eml-part-i/ | %cid vs %pid, strict(2) rules |
 | sapdev.eu — EML Samples | https://www.sapdev.eu/rap-eml-samples/ | Quick reference snippets |
 | SAP Community — %cid vs %pid | https://community.sap.com/t5/technology-q-a/rap-difference-between-cid-and-pid/qaq-p/12766877 | %cid/%pid/late numbering difference |
 | SAP Community — CONVERT KEY | https://community.sap.com/t5/technology-blog-posts-by-members/use-of-convert-key-which-is-return-as-a-preliminary-key-pid-from-late/ba-p/14141942 | CONVERT KEY patterns |
-| SAP Community — late numbering READ | https://community.sap.com/t5/technology-q-a/abap-rap-late-numbering-how-to-convert-pid-to-draft-uuid/qaq-p/12623310 | READ ENTITIES trong adjust_numbers |
+| SAP Community — late numbering READ | https://community.sap.com/t5/technology-q-a/abap-rap-late-numbering-how-to-convert-pid-to-draft-uuid/qaq-p/12623310 | READ ENTITIES in adjust_numbers |

@@ -1,58 +1,58 @@
 # RAP — Validation & Determination Trigger Guide
 
-Hướng dẫn debug khi validation/determination **không fire** hoặc **fire sai**.
-File này là checklist thực chiến — đọc top-to-bottom khi gặp vấn đề.
+Debugging guide for when a validation/determination **does not fire** or **fires incorrectly**.
+This file is a practical checklist — read it top-to-bottom when you hit a problem.
 
-> **Đọc file này khi:** validation không chạy, determination không trigger,
-> message không hiển thị trên Fiori, validation chạy nhưng không block save,
-> determination chạy nhưng field không được update.
+> **Read this file when:** a validation does not run, a determination does not trigger,
+> a message does not show on Fiori, a validation runs but does not block save,
+> or a determination runs but the field is not updated.
 
 ---
 
 ## Table of Contents
 
-1. [Validation vs Determination — Khác biệt cốt lõi](#1-validation-vs-determination--khác-biệt-cốt-lõi)
-2. [Trigger Conditions — Cú pháp đầy đủ](#2-trigger-conditions--cú-pháp-đầy-đủ)
-3. [Checklist Debug — 10 bước theo thứ tự](#3-checklist-debug--10-bước-theo-thứ-tự)
-4. [Root Cause A — BDEF Interface thiếu trigger](#4-root-cause-a--bdef-interface-thiếu-trigger)
-5. [Root Cause B — Projection BDEF thiếu `use validation`](#5-root-cause-b--projection-bdef-thiếu-use-validation)
-6. [Root Cause C — Draft: validation cần `Prepare`](#6-root-cause-c--draft-validation-cần-prepare)
-7. [Root Cause D — Field trigger không khớp tên CDS field](#7-root-cause-d--field-trigger-không-khớp-tên-cds-field)
-8. [Root Cause E — READ ENTITIES đọc DB thay vì buffer](#8-root-cause-e--read-entities-đọc-db-thay-vì-buffer)
-9. [Root Cause F — `%state_area` không được clear](#9-root-cause-f--state_area-không-được-clear)
-10. [Root Cause G — Validation trong `failed` nhưng save vẫn xảy ra](#10-root-cause-g--validation-trong-failed-nhưng-save-vẫn-xảy-ra)
-11. [Root Cause H — Determination on modify: field không thay đổi](#11-root-cause-h--determination-on-modify-field-không-thay-đổi)
-12. [Root Cause I — Method signature sai](#12-root-cause-i--method-signature-sai)
-13. [Draft `(always)` — Force trigger bất kể field changes](#13-draft-always--force-trigger-bất-kể-field-changes)
-14. [Validation trên child entity trong Prepare](#14-validation-trên-child-entity-trong-prepare)
-15. [Thứ tự thực thi và Priority](#15-thứ-tự-thực-thi-và-priority)
-16. [State Messages — Khi nào dùng và khi nào không](#16-state-messages--khi-nào-dùng-và-khi-nào-không)
+1. [Validation vs Determination — Core Differences](#1-validation-vs-determination--core-differences)
+2. [Trigger Conditions — Full Syntax](#2-trigger-conditions--full-syntax)
+3. [Debug Checklist — 10 Steps in Order](#3-debug-checklist--10-steps-in-order)
+4. [Root Cause A — BDEF Interface Missing Trigger](#4-root-cause-a--bdef-interface-missing-trigger)
+5. [Root Cause B — Projection BDEF Missing `use validation`](#5-root-cause-b--projection-bdef-missing-use-validation)
+6. [Root Cause C — Draft: Validation Requires `Prepare`](#6-root-cause-c--draft-validation-requires-prepare)
+7. [Root Cause D — Field Trigger Does Not Match CDS Field Name](#7-root-cause-d--field-trigger-does-not-match-cds-field-name)
+8. [Root Cause E — READ ENTITIES Reads the DB Instead of the Buffer](#8-root-cause-e--read-entities-reads-the-db-instead-of-the-buffer)
+9. [Root Cause F — `%state_area` Is Not Cleared](#9-root-cause-f--state_area-is-not-cleared)
+10. [Root Cause G — Validation Reports `failed` but Save Still Happens](#10-root-cause-g--validation-reports-failed-but-save-still-happens)
+11. [Root Cause H — Determination on Modify: Field Does Not Change](#11-root-cause-h--determination-on-modify-field-does-not-change)
+12. [Root Cause I — Wrong Method Signature](#12-root-cause-i--wrong-method-signature)
+13. [Draft `(always)` — Force Trigger Regardless of Field Changes](#13-draft-always--force-trigger-regardless-of-field-changes)
+14. [Validation on Child Entity in Prepare](#14-validation-on-child-entity-in-prepare)
+15. [Execution Order and Priority](#15-execution-order-and-priority)
+16. [State Messages — When to Use and When Not To](#16-state-messages--when-to-use-and-when-not-to)
 17. [Anti-Patterns](#17-anti-patterns)
 18. [Sources](#18-sources)
 
 ---
 
-## 1. Validation vs Determination — Khác biệt cốt lõi
+## 1. Validation vs Determination — Core Differences
 
 | | Validation | Determination |
 |---|---|---|
-| **Mục đích** | Kiểm tra tính hợp lệ, **block save** nếu lỗi | Tính toán/derive values tự động |
-| **Khi nào chạy** | `on save` (save sequence) | `on modify` hoặc `on save` |
-| **Có thể MODIFY?** | ❌ Read-only — không được MODIFY ENTITIES | ✅ Được MODIFY ENTITIES IN LOCAL MODE |
-| **Kết quả nếu lỗi** | Populate `failed` + `reported` → save bị block | Không block — chỉ update buffer |
-| **Phù hợp cho** | Date ranges, mandatory fields, business rules | Admin fields, calculated totals, derived status |
+| **Purpose** | Check validity, **block save** on error | Compute/derive values automatically |
+| **When it runs** | `on save` (save sequence) | `on modify` or `on save` |
+| **Can MODIFY?** | ❌ Read-only — MODIFY ENTITIES is not allowed | ✅ MODIFY ENTITIES IN LOCAL MODE is allowed |
+| **Result on error** | Populate `failed` + `reported` → save is blocked | Does not block — only updates the buffer |
+| **Suited for** | Date ranges, mandatory fields, business rules | Admin fields, calculated totals, derived status |
 
 ```
-Rule: Nếu bạn cần MODIFY ENTITIES trong method → dùng determination, không phải validation.
-      Nếu bạn cần block save khi data sai → dùng validation, không phải determination.
+Rule: If you need MODIFY ENTITIES in the method → use a determination, not a validation.
+      If you need to block save when data is wrong → use a validation, not a determination.
 ```
 
 ---
 
-## 2. Trigger Conditions — Cú pháp đầy đủ
+## 2. Trigger Conditions — Full Syntax
 
 ```abap
-" VALIDATION — chỉ on save
+" VALIDATION — on save only
 validation ValidateName on save { create; }
 validation ValidateDates on save { create; update; }
 validation ValidateStatus on save { create; update; delete; }
@@ -60,82 +60,82 @@ validation ValidateAmount on save { field NetAmount, Currency; }          " fiel
 validation ValidateAll on save { create; update; field NetAmount; }       " mixed: CUD + field
 validation ValidateChild on save { create; update; }                      " in child entity
 
-" DETERMINATION — on modify hoặc on save
-determination SetStatus on modify { create; }                             " khi CREATE
-determination CalcTotal on modify { field LineItems; }                    " khi field thay đổi
+" DETERMINATION — on modify or on save
+determination SetStatus on modify { create; }                             " on CREATE
+determination CalcTotal on modify { field LineItems; }                    " when the field changes
 determination SetAdminFields on modify { create; update; }
 determination PostProcess on save { create; update; }                     " save sequence
 ```
 
 ### Trigger semantics
 
-| Trigger | Khi nào fire |
+| Trigger | When it fires |
 |---|---|
-| `create` | Instance mới được tạo trong buffer |
-| `update` | Instance hiện có được update |
-| `delete` | Instance bị xóa (**không dùng trong Prepare**) |
-| `field FieldName` | Field đó có giá trị mới trong buffer — kể cả khi value không đổi về nghĩa |
-| `create; field X` | OR logic: create **hoặc** field X thay đổi |
+| `create` | A new instance is created in the buffer |
+| `update` | An existing instance is updated |
+| `delete` | An instance is deleted (**do not use in Prepare**) |
+| `field FieldName` | That field has a new value in the buffer — even if the value does not change in meaning |
+| `create; field X` | OR logic: create **or** field X changes |
 
-> ⚠️ **Field trigger semantics**: `field X` fire khi X được **set trong request**,
-> không phải khi X thực sự thay đổi về giá trị. Nếu user set X = 'A' và X đã là 'A'
-> → vẫn fire.
-
----
-
-## 3. Checklist Debug — 10 bước theo thứ tự
-
-Khi validation/determination không fire, kiểm tra **theo đúng thứ tự này**:
-
-```
-□ Step 1: Interface BDEF — validation/determination có được khai báo không?
-          → Xem Section 4
-
-□ Step 2: Projection BDEF — có "use validation ValidateName" không?
-          → Xem Section 5
-
-□ Step 3: Draft enabled? → Validation có trong "draft determine action Prepare" không?
-          → Xem Section 6
-
-□ Step 4: Field trigger? → Tên field trong BDEF có khớp chính xác với CDS field name không?
-          → Xem Section 7
-
-□ Step 5: Method implementation — READ ENTITIES có dùng IN LOCAL MODE không?
-          → Xem Section 8
-
-□ Step 6: State area — %state_area có được clear ở đầu method không?
-          → Xem Section 9
-
-□ Step 7: Validation fires nhưng save vẫn xảy ra → failed có được populate không?
-          → Xem Section 10
-
-□ Step 8: Determination on modify — field có thực sự thay đổi trong request không?
-          → Xem Section 11
-
-□ Step 9: Method name — có khớp chính xác với BDEF declaration không?
-          → Xem Section 12
-
-□ Step 10: Xem activation log trong ADT → có syntax error hoặc warning nào không?
-           → Window → ABAP → Activation Log sau khi activate behavior pool
-```
+> ⚠️ **Field trigger semantics**: `field X` fires when X is **set in the request**,
+> not when X actually changes in value. If the user sets X = 'A' and X is already 'A'
+> → it still fires.
 
 ---
 
-## 4. Root Cause A — BDEF Interface thiếu trigger
+## 3. Debug Checklist — 10 Steps in Order
 
-**Triệu chứng:** Validation chưa bao giờ được gọi, không có message nào.
+When a validation/determination does not fire, check **in exactly this order**:
+
+```
+□ Step 1: Interface BDEF — is the validation/determination declared?
+          → See Section 4
+
+□ Step 2: Projection BDEF — is there a "use validation ValidateName"?
+          → See Section 5
+
+□ Step 3: Draft enabled? → Is the validation listed in "draft determine action Prepare"?
+          → See Section 6
+
+□ Step 4: Field trigger? → Does the field name in the BDEF exactly match the CDS field name?
+          → See Section 7
+
+□ Step 5: Method implementation — does READ ENTITIES use IN LOCAL MODE?
+          → See Section 8
+
+□ Step 6: State area — is %state_area cleared at the start of the method?
+          → See Section 9
+
+□ Step 7: Validation fires but save still happens → is failed populated?
+          → See Section 10
+
+□ Step 8: Determination on modify — does the field actually change in the request?
+          → See Section 11
+
+□ Step 9: Method name — does it exactly match the BDEF declaration?
+          → See Section 12
+
+□ Step 10: Check the activation log in ADT → any syntax errors or warnings?
+           → Window → ABAP → Activation Log after activating the behavior pool
+```
+
+---
+
+## 4. Root Cause A — BDEF Interface Missing Trigger
+
+**Symptom:** The validation is never called, no message appears.
 
 ```abap
-" ❌ WRONG — validation khai báo nhưng thiếu trigger condition
+" ❌ WRONG — validation declared but trigger condition missing
 define behavior for Z_I_Travel alias Travel ... {
-  validation validateDates;   " ← thiếu "on save { ... }" → syntax error hoặc không fire
+  validation validateDates;   " ← missing "on save { ... }" → syntax error or does not fire
 }
 
-" ❌ WRONG — field trigger nhưng thiếu CUD trigger
+" ❌ WRONG — field trigger but no CUD trigger
 define behavior for Z_I_Travel alias Travel ... {
   validation validateAmount on save { field NetAmount; }
-  " ← chỉ fire khi NetAmount thay đổi, KHÔNG fire khi create mới
-  " Nếu create mới không set NetAmount → không fire → miss validation
+  " ← only fires when NetAmount changes, does NOT fire on a new create
+  " If a new create does not set NetAmount → does not fire → validation is missed
 }
 
 " ✅ CORRECT — explicit triggers
@@ -147,18 +147,18 @@ define behavior for Z_I_Travel alias Travel ... {
 ```
 
 **Fix checklist:**
-- Mở interface BDEF trong ADT
-- Kiểm tra mỗi validation có đủ `on save { ... }` không
-- Với mandatory field validation: luôn thêm `create;` vào trigger
+- Open the interface BDEF in ADT
+- Check that every validation has a complete `on save { ... }`
+- For mandatory field validations: always add `create;` to the trigger
 
 ---
 
-## 5. Root Cause B — Projection BDEF thiếu `use validation`
+## 5. Root Cause B — Projection BDEF Missing `use validation`
 
-**Triệu chứng:** Validation khai báo và implement đúng ở interface, nhưng không fire từ Fiori UI.
+**Symptom:** The validation is declared and implemented correctly in the interface, but does not fire from the Fiori UI.
 
 ```abap
-" ❌ WRONG — projection không expose validation
+" ❌ WRONG — projection does not expose the validation
 projection;
 strict ( 2 );
 use draft;
@@ -170,7 +170,7 @@ define behavior for Z_C_Travel alias Travel
   use delete;
 
   use action acceptTravel;
-  " validation validateDates KHÔNG có ở đây → Fiori không trigger
+  " validation validateDates is NOT here → Fiori does not trigger it
 }
 
 " ✅ CORRECT — explicitly expose validations
@@ -186,63 +186,63 @@ define behavior for Z_C_Travel alias Travel
 
   use action acceptTravel;
 
-  use validation validateDates;     " ← bắt buộc phải có
-  use validation validateAgency;    " ← mỗi validation phải được expose
+  use validation validateDates;     " ← required
+  use validation validateAgency;    " ← every validation must be exposed
   use validation validateAmount;
 }
 ```
 
-> 🔴 **Đây là root cause #1 phổ biến nhất.** Validation implement xong ở interface
-> nhưng quên expose ở projection → test từ service binding trực tiếp thì OK,
-> nhưng qua Fiori app (dùng projection) thì không fire.
+> 🔴 **This is the most common root cause (#1).** The validation is implemented in the interface
+> but exposing it in the projection is forgotten → testing directly from the service binding works,
+> but through the Fiori app (which uses the projection) it does not fire.
 
-**Verify nhanh:** Mở Projection BDEF → Ctrl+F search `use validation` → nếu không có → đây là vấn đề.
+**Quick verify:** Open the Projection BDEF → Ctrl+F search `use validation` → if there is none → this is the problem.
 
 ---
 
-## 6. Root Cause C — Draft: validation cần `Prepare`
+## 6. Root Cause C — Draft: Validation Requires `Prepare`
 
-**Triệu chứng:** Validation không fire khi user nhấn Save trong draft-enabled app.
+**Symptom:** The validation does not fire when the user presses Save in a draft-enabled app.
 
-### Tại sao?
+### Why?
 
-Trong draft BO, flow là:
+In a draft BO, the flow is:
 ```
-User nhấn Save
-  → draftActivate (không phải on-save validation!)
-  → Prepare action (đây mới là nơi validation chạy)
+User presses Save
+  → draftActivate (not an on-save validation!)
+  → Prepare action (this is where validations actually run)
   → Activate
 ```
 
-Validation `on save` **KHÔNG tự động chạy** khi `draftActivate` nếu không được khai báo trong `Prepare`.
+An `on save` validation **does NOT run automatically** on `draftActivate` unless it is declared in `Prepare`.
 
 ```abap
-" ❌ WRONG — validation khai báo nhưng không trong Prepare
+" ❌ WRONG — validation declared but not in Prepare
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
 
   draft action Activate optimized;
   draft action Discard;
   draft action Edit;
   draft action Resume;
-  draft determine action Prepare;   " ← Prepare rỗng = không có validation nào chạy
+  draft determine action Prepare;   " ← empty Prepare = no validation runs
 
   validation validateDates on save { create; update; field BeginDate; }
 }
 
-" ✅ CORRECT — validation phải được khai báo trong Prepare
+" ✅ CORRECT — the validation must be declared in Prepare
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
 
   draft action Activate optimized;
   draft action Discard;
   draft action Edit;
   draft action Resume;
   draft determine action Prepare {
-    validation validateDates;        " ← bắt buộc để fire khi save
+    validation validateDates;        " ← required to fire on save
     validation validateAgency;
     validation validateAmount;
-    determination setAdminFields;    " determinations cũng cần ở đây nếu muốn fire on save
+    determination setAdminFields;    " determinations are also needed here if they should fire on save
   }
 
   validation validateDates  on save { create; update; field BeginDate, EndDate; }
@@ -255,39 +255,39 @@ define behavior for Z_I_Travel alias Travel ... {
 
 | | `Prepare` | `Activate optimized` |
 |---|---|---|
-| **Khi nào chạy** | User click Save → check button → trước Activate | Khi Activate bỏ qua unchanged entities |
-| **Validation trong đây** | ✅ Runs validations/determinations | ⚠️ `optimized` bỏ qua entities không changed |
-| **Dùng khi** | Pre-save feedback (validate trước khi commit) | Performance optimization |
+| **When it runs** | User clicks Save → check button → before Activate | When Activate skips unchanged entities |
+| **Validation here** | ✅ Runs validations/determinations | ⚠️ `optimized` skips entities that are not changed |
+| **Use when** | Pre-save feedback (validate before commit) | Performance optimization |
 
-> ⚠️ **`Activate optimized` + validation**: Nếu entity không changed từ lần save trước,
-> `optimized` skip entity đó → validation không chạy → old errors không được re-check.
-> Dùng `(always)` trong Prepare để force: xem Section 13.
+> ⚠️ **`Activate optimized` + validation**: If an entity has not changed since the previous save,
+> `optimized` skips that entity → the validation does not run → old errors are not re-checked.
+> Use `(always)` in Prepare to force it: see Section 13.
 
 ---
 
-## 7. Root Cause D — Field trigger không khớp tên CDS field
+## 7. Root Cause D — Field Trigger Does Not Match CDS Field Name
 
-**Triệu chứng:** Validation chỉ fire khi CREATE, nhưng không fire khi update specific field.
+**Symptom:** The validation only fires on CREATE, but does not fire when a specific field is updated.
 
 ```abap
 " DDIC table field: begin_date
-" CDS view field:   BeginDate  (alias hoặc CamelCase mapping)
+" CDS view field:   BeginDate  (alias or CamelCase mapping)
 
-" ❌ WRONG — dùng DB table field name
+" ❌ WRONG — uses the DB table field name
 validation validateDates on save { create; field begin_date; }
-"                                          ↑ DB name → syntax error hoặc không fire
+"                                          ↑ DB name → syntax error or does not fire
 
-" ✅ CORRECT — dùng CDS field name (CamelCase như trong CDS view)
+" ✅ CORRECT — use the CDS field name (CamelCase as in the CDS view)
 validation validateDates on save { create; field BeginDate, EndDate; }
 "                                          ↑ CDS field name
 
-" Kiểm tra tên đúng: mở CDS interface view → xem tên field
-" Hoặc: BDEF → hover trên field name → ADT sẽ highlight nếu sai
+" Check the correct name: open the CDS interface view → look at the field name
+" Or: BDEF → hover over the field name → ADT highlights it if wrong
 ```
 
-**Field name mismatch thường gặp:**
+**Common field name mismatches:**
 
-| DB field | ❌ Sai trong BDEF | ✅ Đúng trong BDEF |
+| DB field | ❌ Wrong in BDEF | ✅ Correct in BDEF |
 |---|---|---|
 | `begin_date` | `begin_date` | `BeginDate` |
 | `overall_status` | `overall_status` | `OverallStatus` |
@@ -296,56 +296,56 @@ validation validateDates on save { create; field BeginDate, EndDate; }
 
 ---
 
-## 8. Root Cause E — READ ENTITIES đọc DB thay vì buffer
+## 8. Root Cause E — READ ENTITIES Reads the DB Instead of the Buffer
 
-**Triệu chứng:** Validation fire nhưng check sai data — không thấy giá trị vừa nhập.
+**Symptom:** The validation fires but checks the wrong data — it does not see the value just entered.
 
 ```abap
-" ❌ WRONG — SELECT đọc data cũ từ DB, không thấy uncommitted changes
+" ❌ WRONG — SELECT reads old data from the DB, does not see uncommitted changes
 METHOD validateDates.
   LOOP AT keys INTO DATA(ls_key).
     SELECT SINGLE begin_date end_date
       FROM ztravel
       WHERE travel_id = @ls_key-TravelId
       INTO @DATA(ls_db).
-    " ls_db-begin_date = giá trị trong DB (cũ), không phải giá trị user vừa nhập!
+    " ls_db-begin_date = value in the DB (old), not the value the user just entered!
 
     IF ls_db-begin_date IS INITIAL.
-      " → sẽ KHÔNG catch lỗi nếu begin_date = initial chỉ trong buffer
+      " → will NOT catch the error if begin_date is initial only in the buffer
     ENDIF.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — READ ENTITIES IN LOCAL MODE đọc từ transactional buffer
+" ✅ CORRECT — READ ENTITIES IN LOCAL MODE reads from the transactional buffer
 METHOD validateDates.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel
     FIELDS ( TravelId BeginDate EndDate )
-    WITH CORRESPONDING #( keys )   " ← keys parameter từ method signature
+    WITH CORRESPONDING #( keys )   " ← keys parameter from the method signature
     RESULT DATA(lt_travels)
     FAILED DATA(read_failed).
 
   LOOP AT lt_travels INTO DATA(ls_travel).
     IF ls_travel-BeginDate IS INITIAL.
-      " Đọc từ buffer → thấy đúng giá trị user đang nhập
+      " Reads from the buffer → sees the value the user is currently entering
     ENDIF.
   ENDLOOP.
 ENDMETHOD.
 ```
 
-> ℹ️ **Exception**: Validation cần check data từ DB khác (cross-entity check,
-> e.g. check Agency tồn tại trong table ZAgency) → `SELECT` từ DB là hợp lệ cho data đó.
-> Nhưng data của entity đang validate → phải dùng `READ ENTITIES IN LOCAL MODE`.
+> ℹ️ **Exception**: If a validation needs data from another DB table (cross-entity check,
+> e.g. check that an Agency exists in table ZAgency) → `SELECT` from the DB is valid for that data.
+> But for the data of the entity being validated → you must use `READ ENTITIES IN LOCAL MODE`.
 
 ---
 
-## 9. Root Cause F — `%state_area` không được clear
+## 9. Root Cause F — `%state_area` Is Not Cleared
 
-**Triệu chứng:** Error messages từ lần save trước vẫn hiển thị dù lỗi đã được fix.
-Hoặc: messages nhân đôi sau mỗi lần save.
+**Symptom:** Error messages from the previous save are still shown even though the error was fixed.
+Or: messages are duplicated after each save.
 
 ```abap
-" ❌ WRONG — không clear state_area → messages cũ tích lũy
+" ❌ WRONG — state_area is not cleared → old messages accumulate
 METHOD validateDates.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( BeginDate EndDate )
@@ -362,12 +362,12 @@ METHOD validateDates.
                                       text     = 'End date before begin date' )
       ) TO reported-travel.
     ENDIF.
-    " Nếu lỗi đã được fix và không vào IF → không có entry trong reported
-    " → state messages cũ từ draft vẫn còn!
+    " If the error was fixed and the IF is not entered → there is no entry in reported
+    " → old state messages from the draft remain!
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — luôn clear state_area ĐẦU TIÊN, dù có lỗi hay không
+" ✅ CORRECT — always clear state_area FIRST, whether or not there is an error
 METHOD validateDates.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( BeginDate EndDate )
@@ -398,35 +398,35 @@ ENDMETHOD.
 ```
 
 **`%state_area` naming rules:**
-- Phải unique per validation method trong toàn BO
+- Must be unique per validation method across the whole BO
 - String constant, uppercase convention: `'VALIDATE_DATES'`, `'VALIDATE_AGENCY'`
-- Hai validations dùng cùng `%state_area` sẽ xóa messages của nhau
+- Two validations using the same `%state_area` will clear each other's messages
 
 ---
 
-## 10. Root Cause G — Validation trong `failed` nhưng save vẫn xảy ra
+## 10. Root Cause G — Validation Reports `failed` but Save Still Happens
 
-**Triệu chứng:** Message hiển thị nhưng màu vàng (warning), data vẫn được save.
+**Symptom:** The message is shown but in yellow (warning), and the data is still saved.
 
-**Nguyên nhân 1: `failed` không được populate** — chỉ có `reported`, không có `failed`
+**Cause 1: `failed` is not populated** — only `reported`, no `failed`
 
 ```abap
-" ❌ WRONG — chỉ báo message, không populate failed → save không bị block
+" ❌ WRONG — only reports a message, does not populate failed → save is not blocked
 METHOD validateDates.
   LOOP AT lt_travels INTO DATA(ls_travel).
     IF ls_travel-BeginDate IS INITIAL.
-      " Chỉ có reported, KHÔNG có failed:
+      " Only reported, NO failed:
       APPEND VALUE #(
         %tky = ls_travel-%tky
         %msg = new_message_with_text( severity = if_abap_behv_message=>severity-error
                                       text = 'Begin date required' )
       ) TO reported-travel.
-      " ← thiếu: APPEND VALUE #( %tky = ... ) TO failed-travel.
+      " ← missing: APPEND VALUE #( %tky = ... ) TO failed-travel.
     ENDIF.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — cả failed VÀ reported phải được populate để block save
+" ✅ CORRECT — both failed AND reported must be populated to block save
 METHOD validateDates.
   LOOP AT lt_travels INTO DATA(ls_travel).
     IF ls_travel-BeginDate IS INITIAL.
@@ -444,59 +444,59 @@ METHOD validateDates.
 ENDMETHOD.
 ```
 
-**Nguyên nhân 2: `severity` không phải `-error`**
+**Cause 2: `severity` is not `-error`**
 
 ```abap
-" ❌ WRONG — warning không block save dù failed được populate
+" ❌ WRONG — a warning does not block save even if failed is populated
 %msg = new_message_with_text(
-  severity = if_abap_behv_message=>severity-warning   " ← warning = không block!
+  severity = if_abap_behv_message=>severity-warning   " ← warning = does not block!
   text     = 'Begin date required' )
 
 " ✅ CORRECT
 severity = if_abap_behv_message=>severity-error   " ← error = blocks save
 ```
 
-**Nguyên nhân 3: strict(2) mode thiếu → Fiori không enforce**
+**Cause 3: strict(2) mode missing → Fiori does not enforce (verify: strict mode adds syntax checks)**
 
 ```abap
-" Với strict(0) hoặc strict(1), một số validation behaviors có thể không được enforce
-" ✅ Đảm bảo BDEF dùng strict(2):
+" With strict(0) or strict(1), some validation behaviors may not be enforced
+" ✅ Make sure the BDEF uses strict(2):
 managed implementation in class zbp_z_i_travel unique;
-strict ( 2 );   " ← bắt buộc cho production
+strict ( 2 );   " ← required for production
 ```
 
 ---
 
-## 11. Root Cause H — Determination on modify: field không thay đổi
+## 11. Root Cause H — Determination on Modify: Field Does Not Change
 
-**Triệu chứng:** Determination `on modify { field X; }` không fire khi expected.
+**Symptom:** A determination `on modify { field X; }` does not fire when expected.
 
 ```abap
 " BDEF:
 determination setTotalPrice on modify { field UnitPrice, Quantity; }
 
-" Tình huống không fire:
-" 1. User không thay đổi UnitPrice hoặc Quantity trong request này
-" 2. User set UnitPrice = same value as before (e.g. 100 → 100)
-"    → RAP vẫn fire vì field WAS SET trong request (không so sánh old/new value)
-" 3. Determination on modify = chỉ fire trong interaction phase
-"    Nếu test qua direct EML không set field → không fire
+" Situations where it does not fire:
+" 1. The user does not change UnitPrice or Quantity in this request
+" 2. The user sets UnitPrice = same value as before (e.g. 100 → 100)
+"    → RAP still fires because the field WAS SET in the request (old/new values are not compared)
+" 3. Determination on modify = only fires in the interaction phase
+"    If you test through direct EML without setting the field → it does not fire
 ```
 
-**Giải pháp khi cần force fire bất kể field change:**
+**Solution when you need to force it to fire regardless of field change:**
 
 ```abap
-" Option 1: Thêm create trigger
+" Option 1: Add a create trigger
 determination setTotalPrice on modify { create; field UnitPrice, Quantity; }
-" → sẽ fire khi create mới HOẶC khi UnitPrice/Quantity được set
+" → fires on a new create OR when UnitPrice/Quantity is set
 
-" Option 2: Dùng on save thay vì on modify
+" Option 2: Use on save instead of on modify
 determination setTotalPrice on save { create; update; }
-" → fire mọi lần save, bất kể field nào thay đổi
+" → fires on every save, regardless of which field changed
 
-" Option 3: Dùng determine action với (always) trong Prepare
+" Option 3: Use a determine action with (always) in Prepare
 draft determine action Prepare {
-  determination ( always ) setTotalPrice;   " ← force fire mọi lần Prepare
+  determination ( always ) setTotalPrice;   " ← force fire on every Prepare
 }
 determination setTotalPrice on save { create; update; }
 ```
@@ -505,62 +505,62 @@ determination setTotalPrice on save { create; update; }
 
 | | `on modify` | `on save` |
 |---|---|---|
-| **Timing** | Ngay trong interaction phase | Save sequence — sau interaction phase |
-| **Có thể đọc buffer?** | ✅ READ ENTITIES IN LOCAL MODE | ❌ KHÔNG (save_modified không có buffer) |
-| **Khi nào dùng** | Real-time field derivation (totals, status) | Post-processing sau khi tất cả changes done |
-| **Side effects** | Có thể trigger other determinations | Không trigger determination on modify |
+| **Timing** | Right in the interaction phase | Save sequence — after the interaction phase |
+| **Can read buffer?** | ✅ READ ENTITIES IN LOCAL MODE | ✅ READ ENTITIES IN LOCAL MODE (runs in `finalize`, not in `save_modified`) |
+| **When to use** | Real-time field derivation (totals, status) | Post-processing after all changes are done |
+| **Side effects** | Can trigger other determinations | Does not trigger determination on modify |
 
 ---
 
-## 12. Root Cause I — Method signature sai
+## 12. Root Cause I — Wrong Method Signature
 
-**Triệu chứng:** Activation error, hoặc method có nhưng không được gọi.
+**Symptom:** Activation error, or the method exists but is never called.
 
 ```abap
 " BDEF:
 validation validateDates on save { create; field BeginDate; }
 
-" ❌ WRONG — method name không khớp BDEF (case mismatch)
+" ❌ WRONG — method name does not match BDEF (case mismatch)
 METHODS:
-  ValidateDates FOR VALIDATE ON SAVE    " ← capital V: error in ABAP Cloud
+  ValidateDates FOR VALIDATE ON SAVE    " ← capital V (verify: ABAP names are not case-sensitive)
     IMPORTING keys FOR z_i_travel~ValidateDates.
 
-" ❌ WRONG — thiếu FOR VALIDATE ON SAVE keyword
+" ❌ WRONG — missing FOR VALIDATE ON SAVE keyword
 METHODS:
-  validateDates                          " ← không khai báo đây là validation method
+  validateDates                          " ← does not declare this as a validation method
     IMPORTING keys FOR z_i_travel~validateDates.
 
-" ❌ WRONG — entity name trong signature sai (alias vs view name)
+" ❌ WRONG — wrong entity name in signature (alias vs view name)
 METHODS:
   validateDates FOR VALIDATE ON SAVE
     IMPORTING keys FOR z_i_travel~validateDates.    " ← z_i_travel = view name
-    " nhưng BDEF dùng alias Travel → phải dùng z_i_travel~validateDates
-    " (entity name trong signature = CDS view name, không phải alias)
+    " but the BDEF uses alias Travel → must use Travel~validateDates
+    " (entity name in the signature = the alias if one is declared)
 
-" ✅ CORRECT — method signature chuẩn
+" ✅ CORRECT — standard method signature
 METHODS:
   validateDates FOR VALIDATE ON SAVE
-    IMPORTING keys FOR z_i_travel~validateDates.
-"             ↑ method name phải exact match BDEF declaration
-"                              ↑ CDS view name (không phải alias) ~ validation name
+    IMPORTING keys FOR Travel~validateDates.
+"             ↑ method name must exactly match the BDEF declaration
+"                              ↑ alias (if declared, else entity name) ~ validation name
 ```
 
-**Quick check:** Trong ADT, sau khi activate BDEF → Quick Fix (Ctrl+1) trên class definition sẽ auto-generate đúng signature. Dùng Quick Fix thay vì tự viết.
+**Quick check:** In ADT, after activating the BDEF → Quick Fix (Ctrl+1) on the class definition will auto-generate the correct signature. Use Quick Fix instead of writing it by hand.
 
 ---
 
-## 13. Draft `(always)` — Force trigger bất kể field changes
+## 13. Draft `(always)` — Force Trigger Regardless of Field Changes
 
-Dùng `(always)` trong `Prepare` khi validation/determination phải luôn chạy,
-bất kể field nào thay đổi hay không.
+Use `(always)` in `Prepare` when a validation/determination must always run,
+regardless of whether any field changed.
 
 ```abap
-" Use case: User mở draft → không đổi gì → nhấn Save
-" Bình thường: validation chỉ fire cho changed fields → mandatory fields không được check!
-" Fix: (always) trong Prepare
+" Use case: User opens a draft → changes nothing → presses Save
+" Normally: the validation only fires for changed fields → mandatory fields are not checked!
+" Fix: (always) in Prepare
 
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
 
   draft action Activate optimized;
   draft action Discard;
@@ -568,12 +568,12 @@ define behavior for Z_I_Travel alias Travel ... {
   draft action Resume;
 
   draft determine action Prepare {
-    " WITHOUT (always): chỉ fire cho changed entities
+    " WITHOUT (always): only fires for changed entities
     validation validateDates;
 
-    " WITH (always): luôn fire cho tất cả instances, bất kể có changes không
-    validation ( always ) validateMandatory;    " ← mandatory field check: dùng (always)
-    determination ( always ) setAdminFields;   " ← admin fields: dùng (always) để luôn refresh
+    " WITH (always): always fires for all instances, whether or not there are changes
+    validation ( always ) validateMandatory;    " ← mandatory field check: use (always)
+    determination ( always ) setAdminFields;   " ← admin fields: use (always) to always refresh
   }
 
   validation validateDates     on save { create; update; field BeginDate, EndDate; }
@@ -582,104 +582,104 @@ define behavior for Z_I_Travel alias Travel ... {
 }
 ```
 
-**Khi nào dùng `(always)`:**
+**When to use `(always)`:**
 
-| Scenario | Dùng `(always)`? |
+| Scenario | Use `(always)`? |
 |---|---|
-| Mandatory field validation | ✅ Yes — phải check dù user không touch field |
-| Date range validation | Tùy — nếu muốn re-validate mọi lần save → Yes |
-| Admin fields (CreatedAt/ChangedAt) | ✅ Yes — luôn update |
-| Calculated total | ✅ Yes — re-calculate mọi lần save để đảm bảo consistency |
-| Business rule phức tạp | ✅ Yes nếu rule có thể invalidate khi data liên quan khác thay đổi |
-| Performance-sensitive check (BAPI call) | ❌ No — chỉ fire khi relevant field thay đổi |
+| Mandatory field validation | ✅ Yes — must be checked even if the user does not touch the field |
+| Date range validation | Depends — if you want to re-validate on every save → Yes |
+| Admin fields (CreatedAt/ChangedAt) | ✅ Yes — always update |
+| Calculated total | ✅ Yes — re-calculate on every save to ensure consistency |
+| Complex business rule | ✅ Yes if the rule can be invalidated when other related data changes |
+| Performance-sensitive check (BAPI call) | ❌ No — only fire when the relevant field changes |
 
 > Source: https://community.sap.com/t5/technology-q-a/sap-rap-trigger-determination-on-save-without-field-changes/qaq-p/13707003
 
 ---
 
-## 14. Validation trên child entity trong Prepare
+## 14. Validation on Child Entity in Prepare
 
-Khi BO có composition (parent → child), validation trên child cần khai báo đặc biệt.
+When a BO has a composition (parent → child), a validation on the child needs a special declaration.
 
 ```abap
 " Interface BDEF — child entity
 define behavior for Z_I_Booking alias Booking ... {
-  " trong child entity:
+  " in the child entity:
   validation validateFlightDate on save { create; update; field FlightDate; }
 }
 
 " Interface BDEF — parent entity
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
 
   draft determine action Prepare {
     validation validateDates;              " ← parent validation
-    validation Booking~validateFlightDate; " ← child validation với syntax: Alias~method
-    "           ↑ alias của child entity = Booking (từ "alias Booking" trong child BDEF)
+    validation Booking~validateFlightDate; " ← child validation with syntax: Alias~method
+    "           ↑ alias of the child entity = Booking (from "alias Booking" in the child BDEF)
   }
 
   validation validateDates on save { create; update; }
 }
 
-" ⚠️ Lưu ý:
-" - delete trigger KHÔNG được dùng trong child validation khi trong Prepare
-" - Alias phải khớp với "alias" keyword trong child BDEF declaration
+" ⚠️ Note:
+" - the delete trigger must NOT be used in a child validation when in Prepare
+" - The alias must match the "alias" keyword in the child BDEF declaration
 ```
 
 ---
 
-## 15. Thứ tự thực thi và Priority
+## 15. Execution Order and Priority
 
 ```
-SAVE SEQUENCE thứ tự:
-  1. finalize()           — derivations cuối cùng (saver class)
+SAVE SEQUENCE order:
+  1. finalize()           — final derivations (saver class)
   2. check_before_save()  — unmanaged only: last validation (saver class)
-  3. Validations          — tất cả validations chạy (thứ tự không đảm bảo)
-  4. save_modified()      — persist (nếu không có failed)
+  3. Validations          — all validations run (order not guaranteed)
+  4. save_modified()      — persist (if there is no failed)
   5. cleanup_finalize()
 
-Trong INTERACTION PHASE:
-  Determinations on modify → fire ngay khi field thay đổi trong buffer
-  Không có guaranteed order giữa các determinations → không depend on order!
+In the INTERACTION PHASE:
+  Determinations on modify → fire immediately when a field changes in the buffer
+  There is no guaranteed order between determinations → do not depend on order!
 ```
 
 ```abap
-" ⚠️ KHÔNG viết code phụ thuộc vào thứ tự validation:
-" validation A phải chạy TRƯỚC validation B → KHÔNG đảm bảo
-" Giải pháp: gộp vào 1 validation method, hoặc không depend on order
+" ⚠️ Do NOT write code that depends on validation order:
+" validation A must run BEFORE validation B → NOT guaranteed
+" Solution: merge into one validation method, or do not depend on order
 ```
 
 ---
 
-## 16. State Messages — Khi nào dùng và khi nào không
+## 16. State Messages — When to Use and When Not To
 
 ```
-Dùng state messages (%state_area):
-  ✅ Validation on save trong managed BO
-  ✅ Validation/determination trong Prepare (draft)
+Use state messages (%state_area):
+  ✅ Validation on save in a managed BO
+  ✅ Validation/determination in Prepare (draft)
   ✅ Unmanaged: check_before_save / finalize
 
-KHÔNG dùng state messages:
-  ❌ Actions (kể cả action ở projection layer → DUMP)
-  ❌ Determination on modify (không phải state context)
+DO NOT use state messages:
+  ❌ Actions (including an action at the projection layer → DUMP) (verify)
+  ❌ Determination on modify (not a state context)
   ❌ Transition messages (e.g. "Order submitted successfully")
-     → Dùng thay thế: new_message_with_text không có %state_area
+     → Use instead: new_message_with_text without %state_area
 ```
 
 ```abap
-" State message = gắn với STATE của entity, tồn tại đến khi state thay đổi
-" Dùng trong validation:
+" State message = tied to the STATE of the entity, persists until the state changes
+" Use in a validation:
 APPEND VALUE #(
   %tky        = ls_travel-%tky
   %state_area = 'VALIDATE_DATES'   " ← state message
   %msg        = new_message_with_text( severity = ... text = '...' )
 ) TO reported-travel.
 
-" Transition message = gắn với REQUEST hiện tại, mất sau khi request xong
-" Dùng trong action hoặc general feedback:
+" Transition message = tied to the CURRENT request, lost after the request completes
+" Use in an action or general feedback:
 APPEND VALUE #(
   %tky = ls_travel-%tky
-  " %state_area KHÔNG có ← transition message
+  " NO %state_area ← transition message
   %msg = new_message_with_text( severity = ... text = '...' )
 ) TO reported-travel.
 ```
@@ -690,10 +690,10 @@ APPEND VALUE #(
 
 ## 17. Anti-Patterns
 
-### ❌ AP-VAL-01: MODIFY ENTITIES trong validation
+### ❌ AP-VAL-01: MODIFY ENTITIES in a validation
 
 ```abap
-" ❌ WRONG — validation KHÔNG được modify buffer
+" ❌ WRONG — a validation must NOT modify the buffer
 METHOD validateDates.
   READ ENTITIES OF z_i_travel IN LOCAL MODE ...
   LOOP AT lt_travels INTO DATA(ls_travel).
@@ -706,20 +706,20 @@ METHOD validateDates.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — validation chỉ CHECK, không sửa
-" Nếu cần auto-fix → dùng determination on save thay vì validation
+" ✅ CORRECT — a validation only CHECKS, it does not fix
+" If you need auto-fix → use a determination on save instead of a validation
 ```
 
 ---
 
-### ❌ AP-VAL-02: Validation không expose ở projection
+### ❌ AP-VAL-02: Validation not exposed in the projection
 
 ```abap
-" ❌ WRONG — validation bị "missing" với developer vì quên expose
+" ❌ WRONG — the validation is "missing" because the developer forgot to expose it
 projection; strict ( 2 ); use draft;
 define behavior for Z_C_Travel alias Travel {
   use create; use update; use delete;
-  " validation không được expose → không fire từ UI
+  " validation is not exposed → does not fire from the UI
 }
 
 " ✅ CORRECT
@@ -733,21 +733,21 @@ define behavior for Z_C_Travel alias Travel {
 
 ---
 
-### ❌ AP-VAL-03: Bỏ qua Prepare trong draft BO
+### ❌ AP-VAL-03: Skipping Prepare in a draft BO
 
 ```abap
-" ❌ WRONG — validation khai báo nhưng không trong Prepare
+" ❌ WRONG — validation declared but not in Prepare
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
   draft determine action Prepare;  " ← empty Prepare
   validation validateDates on save { create; update; }
 }
 
 " ✅ CORRECT
 define behavior for Z_I_Travel alias Travel ... {
-  with draft;
+  " with draft; belongs in the BDEF header, not in the entity body
   draft determine action Prepare {
-    validation validateDates;   " ← validation phải vào đây để fire on save
+    validation validateDates;   " ← the validation must be here to fire on save
   }
   validation validateDates on save { create; update; }
 }
@@ -755,10 +755,10 @@ define behavior for Z_I_Travel alias Travel ... {
 
 ---
 
-### ❌ AP-VAL-04: Dùng state message trong action
+### ❌ AP-VAL-04: Using a state message in an action
 
 ```abap
-" ❌ WRONG — state message trong action → DUMP hoặc runtime error
+" ❌ WRONG — state message in an action → DUMP or runtime error (verify)
 METHOD acceptTravel.
   ...
   APPEND VALUE #(
@@ -768,7 +768,7 @@ METHOD acceptTravel.
   ) TO reported-travel.
 ENDMETHOD.
 
-" ✅ CORRECT — dùng transition message (không có %state_area) trong action
+" ✅ CORRECT — use a transition message (no %state_area) in an action
 METHOD acceptTravel.
   ...
   APPEND VALUE #(
@@ -781,7 +781,7 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-VAL-05: Field trigger dùng DB column name
+### ❌ AP-VAL-05: Field trigger uses a DB column name
 
 ```abap
 " ❌ WRONG
@@ -793,12 +793,12 @@ validation validateBegin on save { field BeginDate; }    " CDS field name
 
 ---
 
-### ❌ AP-VAL-06: Determination on modify cho admin fields — không dùng (always) trong Prepare
+### ❌ AP-VAL-06: Determination on modify for admin fields — not using (always) in Prepare
 
 ```abap
-" ❌ WRONG — admin fields không được update nếu user không change anything
+" ❌ WRONG — admin fields are not updated if the user changes nothing
 draft determine action Prepare {
-  determination setAdminFields;   " ← WITHOUT (always): skip nếu không có changes
+  determination setAdminFields;   " ← WITHOUT (always): skipped if there are no changes
 }
 determination setAdminFields on save { create; update; }
 
@@ -813,7 +813,7 @@ determination setAdminFields on save { create; update; }
 
 ## 18. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
 | SAP Help — Validations | https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/abenbdl_validations.htm | Syntax, trigger conditions |
 | SAP Help — Determinations | https://help.sap.com/docs/abap-cloud/abap-rap/determinations | Determination syntax, on modify vs on save |

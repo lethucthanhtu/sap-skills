@@ -40,16 +40,21 @@
 | Domain | Status | References |
 |---|---|---|
 | ABAP Core | ✅ | modern syntax, clean ABAP, ABAP SQL, exceptions, ABAP Unit, BAdIs |
+| Classic ABAP | ✅ | reports and ALV, dynpro and dialog, BDC and batch input, forms and output, workflow |
 | CDS | ✅ | entity types, metadata extensions, parameters/aggregation, table functions/hierarchies, virtual elements, testing |
 | RAP | ✅ | managed, unmanaged, draft, actions/validations, EML, authorization, events, performance, testing, BAPI wrappers, extension, environment differences |
 | OData | ✅ | `$apply`/`$batch`/delta, deep insert, draft protocol, errors/headers, ETag/actions |
 | Clean Core | ✅ | ABAP Cloud rules, extension options, released classes, wrappers/migration |
-| MDG | ✅ (compact) | concepts, tasks and design |
-| BTP | ✅ (compact) | accounts/runtimes, connectivity/security, deploy/integration |
-| Fiori / SAPUI5 | ✅ (compact) | UI annotations, deploy/launchpad, freestyle/tooling |
-| CAP | ✅ (compact) | models/handlers, auth/capabilities |
-| HANA / SQLScript | ✅ (compact) | SQLScript/AMDP, calculation views/performance |
-| Integration Suite | ⚠️ router only | No local references yet; the skill researches official docs |
+| S/4HANA Migration | ✅ | conversion paths, custom code migration, simplification items |
+| Functional | ✅ | FI/CO, SD, MM, Business Partner and PP tables, APIs and ECC vs S/4HANA changes |
+| Basis & Operations | ✅ | transports, authorizations, jobs, dumps and monitoring |
+| Analytics | ✅ | embedded analytics and analytical queries, extraction to BW / Datasphere, SAC |
+| MDG | ✅ | concepts, tasks and design, data model and UI, BRF+ validations and derivations |
+| BTP | ✅ | accounts/runtimes, connectivity/security, deploy/integration, ABAP environment |
+| Fiori / SAPUI5 | ✅ | UI annotations, deploy/launchpad, freestyle/tooling, modern UI5 tooling |
+| CAP | ✅ | models/handlers, auth/capabilities, remote services/messaging |
+| HANA / SQLScript | ✅ | SQLScript/AMDP, calculation views/performance, HANA Cloud/HDI |
+| Integration Suite | ✅ | iFlows and adapters, Groovy scripting, API Management and events, IDoc/RFC/proxy on-premise integration |
 
 ## Folder structure
 
@@ -65,7 +70,10 @@ sap-skills/
 ├── commands/research.md          # /sap:research
 ├── claude-ai/project-instructions.md
 ├── .claude-plugin/               # plugin.json + marketplace.json
+├── .mcp.json                     # sap-docs MCP server
 ├── evals/triggers.json           # trigger eval source → evals/triggers/*/case.yaml
+├── evals/quality.json            # answer-quality eval source → evals/quality/*/case.yaml
+├── docs/reports/                 # eval reports with evidence
 ├── scripts/                      # validate, build, gen-evals (Node ≥ 22, no dependencies)
 └── tests/
 ```
@@ -88,6 +96,36 @@ Or in one step (the form `claude plugin validate .` suggests):
 The skill triggers automatically on SAP prompts, or explicitly with `/sap`. The agents are
 available as `sap-researcher`, `abap-reviewer` and `sap-architect`; the command is
 `/sap:research <question>`.
+
+### MCP servers
+
+The plugin ships one MCP server in `.mcp.json`:
+
+| Server | Transport | Credentials | Writes to SAP | Tools the skill uses |
+|---|---|---|---|---|
+| `sap-docs` ([marianfoo/mcp-sap-docs](https://github.com/marianfoo/mcp-sap-docs), Apache-2.0) | remote HTTP | none | no | `search`, `fetch`, `abap_feature_matrix`, `sap_get_object_details`, `sap_community_search` |
+
+It is a public community endpoint. Your search queries are sent to it, so do not put customer
+data or credentials in a prompt that the skill may forward. To keep queries on your own
+machine, run its container (`ghcr.io/marianfoo/mcp-sap-docs`) and point the URL at it, or
+disable the server with `/mcp`.
+
+The servers below are opt-in. They are not shipped because each needs local tooling,
+credentials or a live system, or can change objects. Add the ones you need to your own
+`.mcp.json`.
+
+| Server | Publisher | Needs | Risk |
+|---|---|---|---|
+| `@cap-js/mcp-server` (`npx -y @cap-js/mcp-server`) | SAP | Node, a CAP project | low: read-only CDS model and docs search |
+| `@ui5/mcp-server` (`npx -y @ui5/mcp-server`) | SAP | Node | low: API reference and linter; it can also scaffold apps |
+| `@sap-ux/fiori-mcp-server` | SAP | Node, optional SAP system connection | medium: generates and modifies Fiori apps |
+| `@sap/mdk-mcp-server` | SAP | `cf login` | high: can deploy to SAP Mobile Services |
+| ADT MCP server (ADT for VS Code / Eclipse, Joule for Developers) | SAP | live ADT session, AI Units | high: creates and activates objects, applies ATC fixes |
+| `mario-andreschak/mcp-abap-adt` | community, MIT | SAP user and password | medium: read-only, but `GetTableContents` can read business data |
+| `fr0ster/mcp-abap-adt` | community, AGPL-3.0 | SAP credentials or service key | high: creates, changes, deletes and activates objects |
+
+Connect a server that holds live-system credentials only to a sandbox or development client
+with a least-privilege user.
 
 ## Install on claude.ai
 
@@ -114,8 +152,9 @@ Requires Node.js 22 or later; there are no runtime dependencies.
 | `npm test` | Unit tests for the tooling |
 | `npm run format:check` | Prettier check for scripts, tests and JSON/YAML (`npm run format` to fix) |
 | `npm run build` | Builds `dist/claude-ai/sap.zip` and copies the project instructions |
-| `npm run evals:gen` | Regenerates `evals/triggers/*/case.yaml` from `evals/triggers.json` |
+| `npm run evals:gen` | Regenerates `evals/triggers/*/case.yaml` and `evals/quality/*/case.yaml` from their JSON sources |
 | `npm run evals:run` | Runs the trigger evals with `claude plugin eval` (uses your Claude credential) |
+| `npm run evals:quality` | Runs the answer-quality evals with and without the skill (`--ablation with-without`) and reports the delta |
 | `npm run check` | validate + test + format check + build (what CI runs, plus `claude plugin validate .`) |
 
 Rules for content changes:

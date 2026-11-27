@@ -7,7 +7,8 @@ Activate when the user mentions: `HANA`, `HANA Cloud`, `HANA 2.0`, `SQLScript`, 
 `calculation view`, `AMDP`, `BY DATABASE PROCEDURE`, `BY DATABASE FUNCTION`,
 `if_amdp_marker_hdb`, `EXPLAIN PLAN`, `PlanViz`, `SQL Analyzer`, `M_SQL_PLAN_CACHE`,
 `M_EXPENSIVE_STATEMENTS`, `column store`, `delta merge`, `NSE`, `partitioning`,
-`analytic privilege`, `Database Explorer`.
+`analytic privilege`, `Database Explorer`, `.hdiconfig`, `.hdbgrants`, `.hdbsynonym`,
+`hdi-deploy`, `undeploy.json`, `data lake`, `virtual table`, `remote source`, `SDA`.
 
 ---
 
@@ -45,6 +46,7 @@ own objects may appear in `USING`, and AMDP methods reused by other AMDPs need c
 |---|---|
 | SQLScript procedures/functions, AMDP classes, client handling, dynamic SQL | `references/sqlscript-amdp.md` |
 | Calculation views, pruning, analytic privileges, plan analysis, monitoring views, NSE | `references/calcviews-performance.md` |
+| HANA Cloud vs 2.0, HDI containers, `.hdiconfig`, `.hdbgrants`/synonyms, `@sap/hdi-deploy`, undeploy, Database Explorer, data lake, SDA/virtual tables | `references/hana-cloud-hdi.md` |
 
 **Cross-domain routing:**
 - CDS table functions implemented by AMDP → `domain/cds/references/table-functions-hierarchies.md`
@@ -64,6 +66,9 @@ own objects may appear in `USING`, and AMDP methods reused by other AMDPs need c
 | Reading S/4HANA tables directly from HANA | Bypasses authorizations, unsupported | Released APIs / CDS |
 | Scripted calculation views | Deprecated | Graphical calculation views or SQLScript table functions |
 | Feature assumed identical in HANA Cloud and HANA 2.0 | Different capabilities | Check the product-specific docs |
+| Hard-coded container schema name | Breaks in every other landscape | Unqualified names + `.hdbsynonym` |
+| Deleting an artifact file to drop a table | Silent data loss or nothing happens | Controlled removal via `undeploy.json` |
+| App connects as `DBADMIN` | Full admin rights in app | HDI runtime user from the binding |
 
 ---
 
@@ -73,4 +78,5 @@ own objects may appear in `USING`, and AMDP methods reused by other AMDPs need c
 |---|---|
 | SAP HANA Cloud documentation | https://help.sap.com/docs/hana-cloud |
 | SAP HANA Platform (2.0) documentation | https://help.sap.com/docs/SAP_HANA_PLATFORM |
+| HDI grants and synonyms tutorial (fetched) | https://developers.sap.com/tutorials/hana-cloud-collaborative-database-development-6 |
 | AMDP (ABAP keyword docs) | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/index.htm?file=abenamdp.htm |

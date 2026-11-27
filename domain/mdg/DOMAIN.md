@@ -44,6 +44,8 @@ existing data use consolidation or mass processing.
 |---|---|
 | Data model, reuse/flex mode, CR, workflow, editions, validations, DRF, consolidation concepts | `references/concepts.md` |
 | How to add a field, create a CR type, configure workflow or replication, programmatic CRs, design advice | `references/tasks-design.md` |
+| Storage/use types 1–4, reuse vs flex detail, custom field checklist, FPM/Fiori UI, CR type design, editions, key/value mapping, DRF design, cloud-ready mode | `references/data-modeling-ui.md` |
+| BRF+ checks/derivations, `USMD_RULE_SERVICE` BAdIs, when checks run, RBWF decision tables, stuck CRs, HANA duplicate check | `references/brfplus-validations.md` |
 
 **Cross-domain routing:**
 - ABAP for BAdI implementations → `domain/abap-core/DOMAIN.md`
@@ -62,6 +64,10 @@ existing data use consolidation or mass processing.
 | Hard-coded approver user IDs | Breaks on org changes | Rule-based agent determination + fallback agent |
 | Reading active tables while a CR is open | Shows old data | Read the staging area / CR data |
 | Assuming MDG on ECC behaves like MDG on S/4HANA | Different data models for BP/material | Confirm the deployment first |
+| Reuse-mode field added to data model only | Never reaches `MARA`/`BUT000` | ERP append + mapping/access class, then regenerate structures |
+| Condition alias without a user/non-user agent row | CR stuck after submit | Every alias in `DT_SINGLE_VAL_*` has an agent row |
+| Unfiltered `USMD_RULE_SERVICE` implementation | Runs for every data model, slows UI | Filter on data model and entity type |
+| `USMD_SSW_RULE` / USMD BAdIs proposed for cloud-ready mode | Not used there | Cloud-ready apps, key-user extensibility |
 
 ---
 

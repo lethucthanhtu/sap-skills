@@ -1,9 +1,9 @@
 # SAP Anti-Patterns — Complete Reference
 
-Danh sách các lỗi phổ biến nhất theo từng domain.
-Claude phải **scan file này trước khi trả lời bất kỳ câu hỏi code nào** và **cảnh báo ngay** nếu phát hiện vi phạm.
+The most common mistakes, grouped by domain.
+Claude must **scan this file before answering any code question** and **warn immediately** if a violation is detected.
 
-Mỗi anti-pattern có: mô tả lỗi, ví dụ sai ❌, ví dụ đúng ✅, mức độ nghiêm trọng, và nguồn tham khảo.
+Each anti-pattern has: a description of the mistake, a wrong example ❌, a correct example ✅, a severity level, and a reference source.
 
 ---
 
@@ -603,7 +603,7 @@ service AdminService @(requires: 'admin') {  // for admin
 }
 ```
 **Why**: One giant service = huge entry door, complex authorization, poor API design.
-Source: https://cap.cloud.sap/docs/guides/providing-services
+Source: https://cap.cloud.sap/docs/guides/services/providing-services
 
 ---
 
@@ -660,7 +660,7 @@ const destination = { url: 'https://my.s4hana.example.com', auth: 'Basic ...' }
 }
 // BTP: bind destination service via MTA / cds bind
 ```
-Source: https://cap.cloud.sap/docs/guides/using-services#destinations
+Source: https://cap.cloud.sap/docs/guides/services/consuming-services#destinations
 
 ---
 
@@ -780,7 +780,7 @@ Source: https://community.sap.com/t5/technology-q-a/sap-cap-502-quot-error-durin
   }
 }
 ```
-Source: https://cap.cloud.sap/docs/guides/using-services#mocking
+Source: https://cap.cloud.sap/docs/guides/services/consuming-services
 
 ---
 
@@ -817,7 +817,7 @@ service MyService {
 }
 ```
 **Why**: Importing and exposing all entities bloats model, impacts performance, exposes sensitive fields.
-Source: https://cap.cloud.sap/docs/guides/using-services#external-service-api
+Source: https://cap.cloud.sap/docs/guides/services/consuming-services
 
 ---
 
@@ -900,8 +900,8 @@ Source: https://sapexpert.ai/news/2025-09-13-abap-rap-performance-diagnostics-re
 | CDS performance | https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/cds-view-performance-best-practices/ba-p/13559714 |
 | CDS NULL-preserving JOIN | https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/cds-view-performance-best-practice-not-null-preserving-left-outer-join/ba-p/13579510 |
 | CAP best practices | https://cap.cloud.sap/docs/node.js/best-practices |
-| CAP providing services | https://cap.cloud.sap/docs/guides/providing-services |
-| CAP consuming services | https://cap.cloud.sap/docs/guides/using-services |
+| CAP providing services | https://cap.cloud.sap/docs/guides/services/providing-services |
+| CAP consuming services | https://cap.cloud.sap/docs/guides/services/consuming-services |
 | CAP remote services | https://cap.cloud.sap/docs/node.js/remote-services |
 | RAP performance checklist | https://sapexpert.ai/news/2025-09-13-abap-rap-performance-diagnostics-real-world-checklist-for-2025/ |
 | Clean ABAP | https://github.com/SAP/styleguides/blob/main/clean-abap/CleanABAP.md |

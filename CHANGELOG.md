@@ -14,11 +14,22 @@ All notable changes to this project are documented here. The format follows
 - Command `/sap:research` for a sourced answer to one SAP question.
 - `claude-ai/project-instructions.md` for claude.ai Projects.
 - Domains CDS, OData, Clean Core, MDG, BTP, Fiori / SAPUI5, CAP, HANA / SQLScript and
-  Integration Suite (router only), alongside ABAP Core and RAP — 11 domains in total.
+  Integration Suite, alongside ABAP Core and RAP.
+- Domains Classic ABAP (ALV, dynpro, forms and output, workflow, batch input and data
+  load), Functional (FI/CO, SD, MM, Business Partner and PP), Basis & Operations
+  (transports, authorizations, jobs and logs, monitoring), Analytics (embedded analytics,
+  extraction to BW / Datasphere, SAC) and S/4HANA Migration.
+- Integration Suite references (iFlow design, Groovy, API Management and events,
+  on-premise IDoc/RFC/proxy); MDG data model / UI and BRF+ validations; HANA Cloud / HDI;
+  BTP ABAP environment; CAP remote services and messaging; modern UI5 tooling.
+- MCP server `sap-docs` in `.mcp.json` (public, read-only documentation search), plus a
+  README list of opt-in SAP MCP servers with their risks.
+- Answer-quality evals: `evals/quality.json` → `evals/quality/*/case.yaml`, run with
+  `npm run evals:quality` (`--ablation with-without`); eval report in `docs/reports/`.
 - Zero-dependency tooling (Node.js ≥ 22): `npm run validate` (frontmatter, routing and
   orphan checks for `SKILL.md` → `DOMAIN.md` → `references/`, agents, manifests, links,
   secrets, token budget), `npm run build` (deterministic `dist/claude-ai/sap.zip`),
-  `npm run evals:gen` / `evals:run` (31 trigger cases for `claude plugin eval`), unit tests.
+  `npm run evals:gen` / `evals:run` (48 trigger cases for `claude plugin eval`), unit tests.
 - Prettier configuration and `npm run format:check`; `npm run check` runs the full gate.
 - GitHub Actions workflow running validate, tests, format check, build and
   `claude plugin validate .` on `main` and `latest`.
@@ -33,6 +44,7 @@ All notable changes to this project are documented here. The format follows
   `strict(2)` and business events 7.57, side effects 7.58).
 - Cross-domain links use full `domain/<name>/references/…` paths.
 - README rewritten for the plugin and claude.ai install paths and the new layout.
+- ABAP Core and RAP references translated to English (they mixed Vietnamese and English).
 
 ### Fixed
 
@@ -41,3 +53,13 @@ All notable changes to this project are documented here. The format follows
 - BAdI reference links pointed to clean-core files under an outdated path.
 - The skill did not trigger on key user, on-stack or side-by-side extensibility questions
   (found by the trigger evals); the description now names those terms.
+- The same applied to Kyma vs Cloud Foundry and to `KONV` / `PRCD_ELEMENTS` pricing questions;
+  the description now names those terms too.
+- Agent frontmatter did not parse as YAML (unquoted `: ` in `description`), so Claude Code
+  dropped every field except the name, including the read-only `tools` allowlist. The
+  descriptions are quoted, and `npm run validate` now rejects an unquoted `: ` in a value.
+- `npm run validate -- --online` crashed on URLs with placeholders; it now skips them and
+  `localhost`. Dead links fixed: CAP documentation paths, SAP tutorial URLs ending in
+  `..html`, a removed CAP sample repository and a removed tutorial group.
+- Transport RC 8 guidance said to re-import after a fix; it now says to fix a broken object in
+  DEV and move it with a follow-up request (found by the quality evals).

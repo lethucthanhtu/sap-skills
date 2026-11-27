@@ -1,17 +1,19 @@
 ---
 name: sap
 description: >-
-  Environment-aware SAP development and research for ABAP and ABAP Cloud, CDS, RAP,
-  OData, clean core and S/4HANA extensibility, MDG, BTP, Fiori and SAPUI5, CAP,
-  HANA and SQLScript, and Integration Suite, across ECC, S/4HANA on-premise, S/4HANA
-  Cloud and the BTP ABAP environment. Use when the user writes, reviews, debugs or
-  designs anything SAP, or asks whether an SAP feature, API or annotation is available
-  in a given release. Triggers include SAP, ABAP, CDS view entity, RAP, BDEF, EML,
-  OData, SEGW, service binding, Fiori elements, SAPUI5, CAP, cds, BTP, Steampunk,
-  HANA, AMDP, SQLScript, ECC, S/4HANA, clean core, released API, BAdI, BAPI, function
-  module, T-code, SAP table, key user, on-stack or side-by-side extensibility, MDG,
-  iFlow, CPI and Z or Y namespace objects. Not for
-  non-SAP tools that merely share a name.
+  Environment-aware SAP development, operations and research: ABAP and ABAP Cloud,
+  classic ABAP (ALV, dynpro, BDC, forms), CDS, RAP, OData, clean core and
+  extensibility, S/4HANA migration, functional tables and processes (FI, CO, SD, MM),
+  Basis (transports, authorizations, jobs, dumps), embedded analytics and Datasphere,
+  MDG, BTP, Fiori and SAPUI5, CAP, HANA and SQLScript, and Integration Suite, across
+  ECC, S/4HANA on-premise, S/4HANA Cloud and the BTP ABAP environment. Use when the
+  user builds, reviews, debugs or designs anything SAP, or asks whether an SAP
+  feature, API or annotation is available in a given release. Triggers include SAP,
+  ABAP, CDS, RAP, BDEF, EML, OData, SEGW, SAPUI5, BTP, Kyma, Cloud Foundry, HANA, AMDP,
+  ECC, S/4HANA, clean core, key user, on-stack and side-by-side extensibility, released
+  API, BAdI, BAPI, IDoc, RFC, iFlow, CPI, Groovy, T-code, SAP table, STMS, PFCG, SU53,
+  ST22, ACDOCA, MATDOC, KONV, PRCD_ELEMENTS, BW, Datasphere, SAC and Z or Y objects. Not
+  for non-SAP tools sharing a name.
 license: GPL-3.0
 ---
 
@@ -168,7 +170,12 @@ file.
 | Fiori elements, SAPUI5, launchpad, `manifest.json`, controller, XML view, fragment, `@UI` in a UI5 app, Fiori tools | **Fiori / SAPUI5** | `domain/fiori-sapui5/DOMAIN.md` |
 | CAP, CDL/CDS models in `.cds` files, `cds.connect`, remote service, `@sap/cds`, handlers, `xs-security.json`, `cds watch` | **CAP** | `domain/cap/DOMAIN.md` |
 | HANA, HANA Cloud, SQLScript, calculation view, AMDP, HDI, PlanViz, column store | **HANA / SQLScript** | `domain/hana-sqlscript/DOMAIN.md` |
-| Integration Suite, CPI, iFlow, adapter, mapping, Groovy, API Management, Event Mesh | **Integration Suite** | `domain/integration-suite/DOMAIN.md` |
+| Integration Suite, CPI, iFlow, adapter, mapping, Groovy, API Management, Event Mesh, Advanced Event Mesh, IDoc, ALE, RFC, bgRFC, SOAMANAGER, ABAP proxy, PI/PO | **Integration Suite** | `domain/integration-suite/DOMAIN.md` |
+| Classic ABAP: reports, selection screens, ALV (`CL_SALV_TABLE`, `REUSE_ALV`), dynpro / module pool, BDC / `CALL TRANSACTION`, LSMW, Smart Forms, Adobe Forms, SAPscript, user exits, SAP Business Workflow | **Classic ABAP** | `domain/classic-abap/DOMAIN.md` |
+| S/4HANA conversion, brownfield, greenfield, selective data transition, SUM, simplification list, readiness check, custom code migration, ATC remote checks | **S/4HANA Migration** | `domain/s4-migration/DOMAIN.md` |
+| FI, CO, SD, MM, PP, PM tables and processes: ACDOCA, MATDOC, BSEG, VBAK, EKKO, KONV / PRCD_ELEMENTS, business partner, output management, pricing, posting logic | **Functional** | `domain/functional/DOMAIN.md` |
+| Transport, CTS, STMS, SE09, SE10, gCTS, PFCG, SU53, SU24, authorization trace, ST22, ST05, SAT, SM37, SM36, SM59, SLG1, application job, `CL_BALI_LOG`, background job | **Basis & Operations** | `domain/basis-operations/DOMAIN.md` |
+| Embedded analytics, analytical query, `@Analytics`, cube, dimension, KPI, Query Browser, RSRT, Datasphere, SAP Analytics Cloud, Business Data Cloud, ODP, BW/4HANA, ADSO, CompositeProvider | **Analytics** | `domain/analytics/DOMAIN.md` |
 | "Is X available / released in release Y?", "what's the successor of…", any fact you cannot verify locally | **Research** | `references/research-workflow.md` |
 | T-code, SAP table, field, data element, package lookup | **Lookup** | `references/resources.md` |
 

@@ -1,26 +1,26 @@
 # RAP — Performance Guide
 
-Hướng dẫn tối ưu hiệu năng cho RAP Business Objects: từ behavior pool,
-CDS pushdown, đến bgPF cho long-running tasks.
+Performance optimization guide for RAP Business Objects: from the behavior pool,
+CDS pushdown, to bgPF for long-running tasks.
 
-> **Đọc file này khi:** RAP app chạy chậm, validation/determination timeout,
-> Fiori list page load lâu, action xử lý nhiều records bị lag,
-> hỏi về N+1, FAE, pushdown, bgPF, side effects.
+> **Read this file when:** a RAP app runs slowly, validation/determination times out,
+> a Fiori list page loads slowly, an action that processes many records lags,
+> or the question is about N+1, FAE, pushdown, bgPF, side effects.
 
 ---
 
 ## Table of Contents
 
-1. [Performance Layers — Tổng quan](#1-performance-layers--tổng-quan)
-2. [Layer 1 — Behavior Pool: Bulk EML thay vì LOOP](#2-layer-1--behavior-pool-bulk-eml-thay-vì-loop)
-3. [Layer 2 — DB Access: FAE và SELECT tối ưu](#3-layer-2--db-access-fae-và-select-tối-ưu)
-4. [Layer 3 — CDS Pushdown: Logic trên HANA](#4-layer-3--cds-pushdown-logic-trên-hana)
-5. [Layer 4 — Virtual Elements: Chi phí ẩn](#5-layer-4--virtual-elements-chi-phí-ẩn)
-6. [Layer 5 — OData Payload: $select và $top](#6-layer-5--odata-payload-select-và-top)
+1. [Performance Layers — Overview](#1-performance-layers--overview)
+2. [Layer 1 — Behavior Pool: Bulk EML instead of LOOP](#2-layer-1--behavior-pool-bulk-eml-instead-of-loop)
+3. [Layer 2 — DB Access: FAE and Optimized SELECT](#3-layer-2--db-access-fae-and-optimized-select)
+4. [Layer 3 — CDS Pushdown: Logic on HANA](#4-layer-3--cds-pushdown-logic-on-hana)
+5. [Layer 4 — Virtual Elements: Hidden Cost](#5-layer-4--virtual-elements-hidden-cost)
+6. [Layer 5 — OData Payload: $select and $top](#6-layer-5--odata-payload-select-and-top)
 7. [Layer 6 — bgPF: Long-running tasks async](#7-layer-6--bgpf-long-running-tasks-async)
-8. [Layer 7 — Side Effects: Giảm UI round-trips](#8-layer-7--side-effects-giảm-ui-round-trips)
+8. [Layer 7 — Side Effects: Fewer UI Round-Trips](#8-layer-7--side-effects-fewer-ui-round-trips)
 9. [Layer 8 — Draft Activate optimized](#9-layer-8--draft-activate-optimized)
-10. [Layer 9 — Entity Buffer cho config data](#10-layer-9--entity-buffer-cho-config-data)
+10. [Layer 9 — Entity Buffer for config data](#10-layer-9--entity-buffer-for-config-data)
 11. [Profiling Tools — SAT, ST05, ATC](#11-profiling-tools--sat-st05-atc)
 12. [Anti-Patterns](#12-anti-patterns)
 13. [Performance Checklist](#13-performance-checklist)
@@ -28,58 +28,58 @@ CDS pushdown, đến bgPF cho long-running tasks.
 
 ---
 
-## 1. Performance Layers — Tổng quan
+## 1. Performance Layers — Overview
 
-RAP performance vấn đề thường đến từ một trong các layer sau — check theo thứ tự:
+RAP performance problems usually come from one of the following layers — check them in this order:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ LAYER 1: Behavior Pool — EML bulk vs loop                    │
-│ Nguyên nhân: MODIFY/READ ENTITIES trong LOOP                 │
-│ Impact: ★★★★★ Rất cao                                      │
+│ Cause: MODIFY/READ ENTITIES inside a LOOP                    │
+│ Impact: ★★★★★ Very high                                      │
 ├──────────────────────────────────────────────────────────────┤
 │ LAYER 2: DB Access — SELECT/FAE patterns                     │
-│ Nguyên nhân: SELECT inside loop, SELECT *, cross-buffer read │
-│ Impact: ★★★★★ Rất cao                                      │
+│ Cause: SELECT inside loop, SELECT *, cross-buffer read       │
+│ Impact: ★★★★★ Very high                                      │
 ├──────────────────────────────────────────────────────────────┤
-│ LAYER 3: CDS Pushdown — logic ở AS ABAP thay vì HANA         │
-│ Nguyên nhân: calculation trong ABAP mà CDS có thể làm        │
-│ Impact: ★★★★☆ Cao                                          │
+│ LAYER 3: CDS Pushdown — logic in AS ABAP instead of HANA     │
+│ Cause: calculations in ABAP that CDS could do                │
+│ Impact: ★★★★☆ High                                           │
 ├──────────────────────────────────────────────────────────────┤
-│ LAYER 4: Virtual Elements — mỗi row gọi ABAP method          │
-│ Nguyên nhân: Virtual element dùng cho list với nhiều rows    │
-│ Impact: ★★★★☆ Cao với large list                           │
+│ LAYER 4: Virtual Elements — each row calls an ABAP method    │
+│ Cause: virtual element used for a list with many rows        │
+│ Impact: ★★★★☆ High with a large list                         │
 ├──────────────────────────────────────────────────────────────┤
-│ LAYER 5: OData Payload — $select thiếu, $top không dùng      │
-│ Nguyên nhân: load all fields, load all rows                  │
-│ Impact: ★★★☆☆ Trung bình                                   │
+│ LAYER 5: OData Payload — missing $select, $top not used      │
+│ Cause: loading all fields, loading all rows                  │
+│ Impact: ★★★☆☆ Medium                                         │
 ├──────────────────────────────────────────────────────────────┤
-│ LAYER 6: bgPF — blocking tasks chạy sync trong save          │
-│ Nguyên nhân: heavy processing trong save_modified            │
-│ Impact: ★★★☆☆ Trung bình — UX impact cao                   │
+│ LAYER 6: bgPF — blocking tasks run synchronously in save     │
+│ Cause: heavy processing in save_modified                     │
+│ Impact: ★★★☆☆ Medium — high UX impact                        │
 ├──────────────────────────────────────────────────────────────┤
-│ LAYER 7: Side Effects — UI reload toàn bộ thay vì selective  │
-│ Nguyên nhân: side effects không được khai báo                │
-│ Impact: ★★☆☆☆ Thấp-trung bình                              │
+│ LAYER 7: Side Effects — UI reloads all, not selectively      │
+│ Cause: side effects are not declared                         │
+│ Impact: ★★☆☆☆ Low-medium                                     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Layer 1 — Behavior Pool: Bulk EML thay vì LOOP
+## 2. Layer 1 — Behavior Pool: Bulk EML instead of LOOP
 
-**Vấn đề phổ biến nhất và dễ fix nhất.**
+**The most common problem and the easiest to fix.**
 
-### Anti-pattern: EML trong LOOP
+### Anti-pattern: EML inside a LOOP
 
 ```abap
-" ❌ WRONG — N+1 problem: mỗi key = 1 EML call = 1 DB roundtrip
+" ❌ WRONG — N+1 problem: each key = 1 EML call = 1 DB roundtrip
 METHOD setStatusOnCreate.
   LOOP AT keys INTO DATA(ls_key).
-    " EML trong LOOP → N lần roundtrip tới transactional buffer
+    " EML inside LOOP → N roundtrips to the transactional buffer
     READ ENTITIES OF z_i_travel IN LOCAL MODE
       ENTITY Travel FIELDS ( TravelId OverallStatus )
-      WITH VALUE #( ( %tky = ls_key-%tky ) )   " ← chỉ 1 record/call
+      WITH VALUE #( ( %tky = ls_key-%tky ) )   " ← only 1 record per call
       RESULT DATA(lt_result).
 
     IF lt_result[ 1 ]-OverallStatus IS INITIAL.
@@ -90,15 +90,15 @@ METHOD setStatusOnCreate.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — 1 bulk EML call cho tất cả keys
+" ✅ CORRECT — 1 bulk EML call for all keys
 METHOD setStatusOnCreate.
-  " Step 1: Read tất cả keys trong 1 call
+  " Step 1: Read all keys in 1 call
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId OverallStatus )
-    WITH CORRESPONDING #( keys )   " ← tất cả keys cùng lúc
+    WITH CORRESPONDING #( keys )   " ← all keys at once
     RESULT DATA(lt_travels).
 
-  " Step 2: Filter trong ABAP (không cần EML thêm)
+  " Step 2: Filter in ABAP (no extra EML needed)
   DATA lt_update TYPE TABLE FOR UPDATE z_i_travel\\Travel.
   lt_update = VALUE #(
     FOR lt IN lt_travels
@@ -106,27 +106,27 @@ METHOD setStatusOnCreate.
     ( %tky         = lt-%tky
       OverallStatus = 'O' ) ).
 
-  " Step 3: Modify tất cả cùng lúc
+  " Step 3: Modify everything at once
   CHECK lt_update IS NOT INITIAL.
   MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH lt_update
-    REPORTED DATA(reported).
-  reported = CORRESPONDING #( DEEP reported ).
+    REPORTED DATA(update_reported).
+  reported = CORRESPONDING #( DEEP update_reported ).
 ENDMETHOD.
 ```
 
-### Anti-pattern: Bulk MODIFY nhưng RESULT xử lý từng record
+### Anti-pattern: Bulk MODIFY but RESULT handled record by record
 
 ```abap
-" ❌ WRONG — action result được populate trong LOOP thay vì bulk READ
+" ❌ WRONG — action result is populated in a LOOP instead of a bulk READ
 METHOD acceptTravel.
   MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH VALUE #( FOR key IN keys ( %tky = key-%tky OverallStatus = 'A' ) )
     REPORTED DATA(reported).
 
-  " READ trong LOOP để build result — N lần roundtrip
+  " READ inside LOOP to build the result — N roundtrips
   LOOP AT keys INTO DATA(ls_key).
     READ ENTITIES OF z_i_travel IN LOCAL MODE
       ENTITY Travel ALL FIELDS
@@ -136,15 +136,15 @@ METHOD acceptTravel.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — 1 bulk READ sau MODIFY
+" ✅ CORRECT — 1 bulk READ after MODIFY
 METHOD acceptTravel.
   MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel UPDATE FIELDS ( OverallStatus )
     WITH VALUE #( FOR key IN keys ( %tky = key-%tky OverallStatus = 'A' ) )
-    REPORTED DATA(reported).
-  reported = CORRESPONDING #( DEEP reported ).
+    REPORTED DATA(update_reported).
+  reported = CORRESPONDING #( DEEP update_reported ).
 
-  " 1 bulk READ cho tất cả
+  " 1 bulk READ for all
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel ALL FIELDS
     WITH CORRESPONDING #( keys )
@@ -157,14 +157,14 @@ ENDMETHOD.
 
 ---
 
-## 3. Layer 2 — DB Access: FAE và SELECT tối ưu
+## 3. Layer 2 — DB Access: FAE and Optimized SELECT
 
-### Pattern: Cross-entity validation với FAE
+### Pattern: Cross-entity validation with FAE
 
-Khi validation cần check existence trong DB table (không phải buffer):
+When a validation needs to check existence in a DB table (not the buffer):
 
 ```abap
-" ❌ WRONG — SELECT inside loop: N queries cho N records
+" ❌ WRONG — SELECT inside loop: N queries for N records
 METHOD validateCustomer.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId CustomerNumber )
@@ -182,7 +182,7 @@ METHOD validateCustomer.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — 1 FAE query cho tất cả distinct customer IDs
+" ✅ CORRECT — 1 FAE query for all distinct customer IDs
 METHOD validateCustomer.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId CustomerNumber )
@@ -205,7 +205,7 @@ METHOD validateCustomer.
       INTO TABLE @DATA(lt_valid_customers).
   ENDIF.
 
-  " Step 3: Check trong ABAP
+  " Step 3: Check in ABAP
   LOOP AT lt_travels INTO DATA(ls_travel).
     APPEND VALUE #( %tky = ls_travel-%tky %state_area = 'VALIDATE_CUSTOMER' )
       TO reported-travel.
@@ -226,39 +226,39 @@ METHOD validateCustomer.
 ENDMETHOD.
 ```
 
-### SELECT best practices trong RAP context
+### SELECT best practices in a RAP context
 
 ```abap
-" ✅ Chỉ select fields cần thiết (không SELECT *)
+" ✅ Select only the needed fields (no SELECT *)
 SELECT FROM zcustomer
-  FIELDS customer_id, customer_name   " ← chỉ fields cần dùng
+  FIELDS customer_id, customer_name   " ← only the fields that are used
   FOR ALL ENTRIES IN @lt_customers
   WHERE customer_id = @lt_customers-customer_id
   INTO TABLE @DATA(lt_result).
 
-" ✅ Dùng SORTED TABLE cho lookup để binary search
+" ✅ Use a SORTED TABLE for lookups to get binary search
 DATA lt_lookup TYPE SORTED TABLE OF zcustomer
   WITH UNIQUE KEY customer_id.
 
-" ✅ line_exists() thay vì READ TABLE + sy-subrc
+" ✅ line_exists() instead of READ TABLE + sy-subrc
 IF line_exists( lt_lookup[ customer_id = lv_id ] ).
 
-" ✅ CORRESPONDING #( ... DISCARDING DUPLICATES ) để build FAE table
+" ✅ CORRESPONDING #( ... DISCARDING DUPLICATES ) to build the FAE table
 DATA lt_fae_input TYPE SORTED TABLE OF ty_key WITH UNIQUE KEY id.
 lt_fae_input = CORRESPONDING #(
   lt_source DISCARDING DUPLICATES
   MAPPING id = SourceId EXCEPT * ).
-DELETE lt_fae_input WHERE id IS INITIAL.  " FAE không dùng được với empty check values
+DELETE lt_fae_input WHERE id IS INITIAL.  " FAE cannot be used with empty check values
 ```
 
 ---
 
-## 4. Layer 3 — CDS Pushdown: Logic trên HANA
+## 4. Layer 3 — CDS Pushdown: Logic on HANA
 
-**Nguyên tắc:** Mọi aggregation, join, filter, calculation → làm trong CDS, không làm trong ABAP.
+**Principle:** do every aggregation, join, filter and calculation in CDS, not in ABAP.
 
 ```abap
-" ❌ WRONG — aggregate trong ABAP sau khi load tất cả records
+" ❌ WRONG — aggregate in ABAP after loading all records
 SELECT FROM zbooking FIELDS travel_id, flight_price
   INTO TABLE @DATA(lt_bookings).
 
@@ -269,7 +269,7 @@ ENDLOOP.
 ```
 
 ```cds
-// ✅ CORRECT — aggregate trong CDS (executed on HANA)
+// ✅ CORRECT — aggregate in CDS (executed on HANA)
 define view entity Z_I_TravelTotal
   as select from ztravel as t
     inner join zbooking as b on b.travel_id = t.travel_id
@@ -281,33 +281,33 @@ define view entity Z_I_TravelTotal
 group by t.travel_id
 ```
 
-### Các phép tính nên pushdown xuống CDS/HANA
+### Calculations that should be pushed down to CDS/HANA
 
-| Thay vì ABAP | Dùng CDS/SQL |
+| Instead of ABAP | Use CDS/SQL |
 |---|---|
 | LOOP + conditional sum | `SUM( CASE WHEN ... THEN ... END )` |
-| LOOP + count | `COUNT(*)` hoặc `COUNT( DISTINCT field )` |
-| Multi-table lookup | `INNER/LEFT OUTER JOIN` trong CDS |
-| String concat | `CONCAT( field1, field2 )` trong CDS |
+| LOOP + count | `COUNT(*)` or `COUNT( DISTINCT field )` |
+| Multi-table lookup | `INNER/LEFT OUTER JOIN` in CDS |
+| String concat | `CONCAT( field1, field2 )` in CDS |
 | Date arithmetic | `DATS_ADD_DAYS()`, `DATS_DAYS_BETWEEN()` |
 | Null handling | `COALESCE( field, default_value )` |
 | Conditional field | `CASE WHEN ... THEN ... ELSE ... END` |
 
 ---
 
-## 5. Layer 4 — Virtual Elements: Chi phí ẩn
+## 5. Layer 4 — Virtual Elements: Hidden Cost
 
-Virtual elements trong CDS gọi ABAP method cho **mỗi row** trong result set.
-Với list page 100+ rows → 100+ ABAP method calls.
+Virtual elements in CDS call an ABAP method for **each row** in the result set.
+With a list page of 100+ rows → 100+ ABAP method calls.
 
 ```cds
-// ⚠️ Virtual element — gọi ABAP cho mỗi row
+// ⚠️ Virtual element — calls ABAP for each row
 define view entity Z_I_Travel
   as select from ztravel
 {
   key travel_id          as TravelId,
       overall_status     as OverallStatus,
-      // Virtual element: DaysUntilFlight gọi ABAP method per row
+      // Virtual element: DaysUntilFlight calls an ABAP method per row
       @ObjectModel.virtualElement: true
       @ObjectModel.virtualElementCalculatedBy: 'ABAP:ZCL_TRAVEL_VE'
       cast( 0 as abap.int4 ) as DaysUntilFlight
@@ -322,9 +322,10 @@ ENDCLASS.
 
 CLASS zcl_travel_ve IMPLEMENTATION.
   METHOD if_sadl_exit_calc_element_read~calculate.
-    " ⚠️ Được gọi N lần cho N rows — avoid heavy logic!
+    " ⚠️ Called N times for N rows — avoid heavy logic!
     LOOP AT in_business_data ASSIGNING FIELD-SYMBOL(<row>).
       DATA(lr_travel) = CAST ztravel( <row>-data ).
+      " (verify: pseudo-code, not valid ABAP dynamic access syntax)
       <row>-data->( zcl_travel_ve_result )->DaysUntilFlight =
         cl_abap_context_info=>get_system_date( ) - lr_travel->begin_date.
     ENDLOOP.
@@ -332,59 +333,59 @@ CLASS zcl_travel_ve IMPLEMENTATION.
 ENDCLASS.
 ```
 
-**Rules cho virtual elements:**
+**Rules for virtual elements:**
 
 ```
-✅ Dùng virtual element khi:
-  - Calculation đơn giản (date diff, string concat)
-  - Kết quả KHÔNG cần làm filter hoặc sort trong OData
-  - Chỉ hiển thị trên object page (1 record), không trên list
+✅ Use a virtual element when:
+  - The calculation is simple (date diff, string concat)
+  - The result does NOT need to be used for filtering or sorting in OData
+  - It is only shown on the object page (1 record), not on the list
 
-❌ Tránh virtual element khi:
-  - Logic gọi DB hoặc EML
-  - Field dùng để sort/filter list page
-  - List có thể có hàng trăm rows
-  - Calculation có thể làm trong CDS SQL
+❌ Avoid a virtual element when:
+  - The logic calls the DB or EML
+  - The field is used to sort/filter the list page
+  - The list can have hundreds of rows
+  - The calculation can be done in CDS SQL
 
-→ Nếu logic có thể express trong CDS SQL → luôn prefer CDS thay vì virtual element
+→ If the logic can be expressed in CDS SQL → always prefer CDS over a virtual element
 ```
 
 Source: https://community.sap.com/t5/application-development-and-automation-blog-posts/enhancing-rap-performance-the-impact-of-virtual-elements-on-key-metrics/ba-p/14005353
 
 ---
 
-## 6. Layer 5 — OData Payload: $select và $top
+## 6. Layer 5 — OData Payload: $select and $top
 
-Fiori Elements tự động tối ưu nhưng custom OData calls cần chú ý:
+Fiori Elements optimizes this automatically, but custom OData calls need attention:
 
 ```
-// ✅ Dùng $select để giới hạn fields
+// ✅ Use $select to limit fields
 GET /sap/opu/odata4/.../Travel?$select=TravelId,OverallStatus,AgencyId
 
-// ✅ Dùng $top và $skip cho pagination
+// ✅ Use $top and $skip for pagination
 GET /sap/opu/odata4/.../Travel?$top=50&$skip=0
 
-// ✅ Server-side filter thay vì load all rồi filter client-side
+// ✅ Server-side filter instead of loading everything and filtering client-side
 GET /sap/opu/odata4/.../Travel?$filter=OverallStatus eq 'O'
 
-// ❌ AVOID — load tất cả fields, tất cả records
+// ❌ AVOID — loads all fields, all records
 GET /sap/opu/odata4/.../Travel
 ```
 
-### CDS annotation để control OData behavior
+### CDS annotations to control OData behavior
 
 ```cds
-// Giới hạn page size mặc định
+// Limit the default page size
 @Capabilities.TopSupported: true
 @Capabilities.SkipSupported: true
 @Capabilities.SearchRestrictions.Searchable: true
 
 define view entity Z_C_Travel as projection on Z_I_Travel {
-  // Đánh dấu field không cần load ở list page
-  @UI.hidden: true    // ← không xuất hiện trong list, chỉ trong detail
+  // Mark fields that do not need to be loaded on the list page
+  @UI.hidden: true    // ← does not appear in the list, only in the detail
   LongDescription,
 
-  // Annotate searchable fields để HANA có thể optimize
+  // Annotate searchable fields so HANA can optimize
   @Search.defaultSearchElement: true
   @Search.fuzzinessThreshold: 0.8
   AgencyName
@@ -395,12 +396,12 @@ define view entity Z_C_Travel as projection on Z_I_Travel {
 
 ## 7. Layer 6 — bgPF: Long-running tasks async
 
-Dùng **Background Processing Framework (bgPF)** khi action/save cần xử lý nặng (>2 giây),
-tránh block UI và timeout.
+Use the **Background Processing Framework (bgPF)** when an action/save needs heavy processing (>2 seconds),
+to avoid blocking the UI and timeouts.
 
 **Prerequisites:**
-- S/4HANA 2023 On-Premise hoặc BTP ABAP Environment
-- Class phải implement `IF_SERIALIZABLE_OBJECT`
+- S/4HANA 2023 On-Premise or BTP ABAP Environment
+- The class must implement `IF_SERIALIZABLE_OBJECT`
 
 ### Pattern: Action triggers bgPF, save_modified starts it
 
@@ -409,15 +410,15 @@ tránh block UI và timeout.
 action calculateInventory result [1] $self;
 " (No bgPF keyword in BDEF — bgPF is started programmatically in save_modified)
 
-" Step 1: Action handler — set flag trong buffer
+" Step 1: Action handler — set flag in buffer
 METHOD calculateInventory.
   MODIFY ENTITIES OF z_i_inventory IN LOCAL MODE
     ENTITY Inventory UPDATE FIELDS ( BgpfStatus )
     WITH VALUE #( FOR key IN keys
                   ( %tky      = key-%tky
                     BgpfStatus = 'P' ) )  " P = Pending
-    REPORTED DATA(reported).
-  reported = CORRESPONDING #( DEEP reported ).
+    REPORTED DATA(update_reported).
+  reported = CORRESPONDING #( DEEP update_reported ).
 
   READ ENTITIES OF z_i_inventory IN LOCAL MODE
     ENTITY Inventory ALL FIELDS
@@ -447,14 +448,13 @@ ENDMETHOD.
 CLASS zcl_bgpf_calc_inventory DEFINITION PUBLIC FINAL
   CREATE PUBLIC.
   PUBLIC SECTION.
-    INTERFACES if_serializable_object.   " ← required!
+    INTERFACES if_bgmc_op_single.   " ← transactionally controlled bgPF operation
 
     CLASS-METHODS run_via_bgpf
       IMPORTING i_inventory_id TYPE z_inventory_id
       RETURNING VALUE(result) TYPE REF TO zcl_bgpf_calc_inventory.
 
-    METHODS execute
-      FOR BACKGROUND PROCESSING.
+    " execute comes from if_bgmc_op_single (if_bgmc_op_single~execute)
 
   PRIVATE SECTION.
     DATA mv_inventory_id TYPE z_inventory_id.
@@ -466,16 +466,14 @@ CLASS zcl_bgpf_calc_inventory IMPLEMENTATION.
     lo_worker->mv_inventory_id = i_inventory_id.
 
     " Register with bgPF framework
-    DATA(lo_factory) = cl_bgmc_process_factory=>create( ).
-    DATA(lo_process) = lo_factory->create_process(
-      io_operation = lo_worker ).
-    lo_process->zal_start( ).  " starts after COMMIT
+    " raises cx_bgmc; the process starts after the commit (RAP does it in a RAP context)
+    cl_bgmc_process_factory=>get_default( )->create( )->set_operation( lo_worker )->save_for_execution( ).
     result = lo_worker.
   ENDMETHOD.
 
-  METHOD execute.
+  METHOD if_bgmc_op_single~execute.
     " ✅ Heavy processing here — separate ABAP session
-    " Has its own LUW — can COMMIT WORK
+    " Transactionally controlled: no COMMIT WORK (bgPF commits); verify COMMIT ENTITIES below
     DATA(lv_total) = zcl_inventory_calc=>calculate_total(
       iv_inventory_id = mv_inventory_id ).
 
@@ -500,40 +498,40 @@ Source: https://github.com/SAP-samples/abap-platform-bgpf-appl-log-events-side-e
 
 ---
 
-## 8. Layer 7 — Side Effects: Giảm UI round-trips
+## 8. Layer 7 — Side Effects: Fewer UI Round-Trips
 
-**Không có side effects** → Fiori reload **toàn bộ** entity sau mỗi field change.
-**Có side effects** → Fiori chỉ reload **fields liên quan** → ít requests hơn.
+**Without side effects** → Fiori reloads the **entire** entity after every field change.
+**With side effects** → Fiori reloads only the **related fields** → fewer requests.
 
 ```abap
-" BDEF — khai báo side effects
+" BDEF — declare side effects
 define behavior for Z_I_Travel alias Travel ... {
 
   side effects {
-    " Khi BeginDate thay đổi → refresh TotalPrice (do calculation phụ thuộc)
+    " When BeginDate changes → refresh TotalPrice (because the calculation depends on it)
     field BeginDate  affects field TotalPrice, field DurationDays;
 
-    " Khi EndDate thay đổi → refresh TotalPrice
+    " When EndDate changes → refresh TotalPrice
     field EndDate    affects field TotalPrice, field DurationDays;
 
-    " Khi action acceptTravel chạy → refresh OverallStatus và buttons
+    " When action acceptTravel runs → refresh OverallStatus and buttons
     action acceptTravel affects field OverallStatus,
                                 field LocalLastChangedAt;
 
-    " Khi child Booking thay đổi → refresh parent TotalBookings
+    " When child Booking changes → refresh parent TotalBookings
     entity _Booking   affects field TotalBookings;
   }
 }
 ```
 
-**Side effects quan trọng nhất cần khai báo:**
+**The most important side effects to declare:**
 
-| Trigger | Affects | Lý do |
+| Trigger | Affects | Reason |
 |---|---|---|
-| Determination field | Field bị derive | Fiori sẽ tự reload field mới |
-| Action | Các fields thay đổi sau action | Tránh reload toàn bộ entity |
+| Determination field | Derived field | Fiori will reload the new field automatically |
+| Action | Fields changed after the action | Avoids reloading the entire entity |
 | Child entity change | Parent aggregate fields | e.g. TotalItems, TotalPrice |
-| `_association` | Entity liên quan | Khi association data thay đổi |
+| `_association` | Related entity | When association data changes |
 
 Source: https://abapeur.fr/en/side-effects-what-is-this-spell/
 
@@ -542,7 +540,7 @@ Source: https://abapeur.fr/en/side-effects-what-is-this-spell/
 ## 9. Layer 8 — Draft Activate optimized
 
 ```abap
-" ❌ draft action Activate — re-validates và re-saves TẤT CẢ entities dù không changed
+" ❌ draft action Activate — re-validates and re-saves ALL entities even if unchanged
 draft action Activate;
 
 " ✅ draft action Activate optimized — skip unchanged entities
@@ -553,29 +551,29 @@ draft action Activate optimized;
 
 | | `Activate` | `Activate optimized` |
 |---|---|---|
-| **Performance** | Chậm hơn với large BOs | ✅ Nhanh hơn — skip unchanged |
-| **Validation coverage** | Tất cả entities | Chỉ changed entities |
-| **Khi dùng** | Cần validate mọi thứ mỗi save | Large BO với nhiều entities |
-| **Kết hợp** | N/A | Dùng `(always)` trong Prepare để force critical validations |
+| **Performance** | Slower with large BOs | ✅ Faster — skips unchanged |
+| **Validation coverage** | All entities | Only changed entities |
+| **When to use** | Need to validate everything on every save | Large BO with many entities |
+| **Combination** | N/A | Use `(always)` in Prepare to force critical validations |
 
 ```abap
-" ✅ Best practice: Activate optimized + (always) cho critical validations
+" ✅ Best practice: Activate optimized + (always) for critical validations
 draft action Activate optimized;
 draft determine action Prepare {
-  validation ( always ) validateMandatory;    " ← luôn check mandatory
-  determination ( always ) setAdminFields;   " ← luôn update timestamps
-  validation validateDates;                  " ← chỉ fire khi dates thay đổi (OK)
+  validation ( always ) validateMandatory;    " ← always check mandatory
+  determination ( always ) setAdminFields;   " ← always update timestamps
+  validation validateDates;                  " ← fires only when dates change (OK)
 }
 ```
 
 ---
 
-## 10. Layer 9 — Entity Buffer cho config data
+## 10. Layer 9 — Entity Buffer for config data
 
-Config/customizing data đọc nhiều lần trong handler methods → enable entity buffer.
+Config/customizing data read many times in handler methods → enable entity buffer.
 
 ```cds
-// CDS view với entity buffer
+// CDS view with entity buffer
 @AbapCatalog.entityBuffer.definitionAllowed: true
 define view entity Z_I_AgencyConfig
   as select from zagency_config
@@ -587,16 +585,16 @@ define view entity Z_I_AgencyConfig
 ```
 
 ```abap
-" Tạo buffer definition trong ADT:
+" Create the buffer definition in ADT:
 " Right-click CDS view → New → Other ABAP Repository Object → Entity Buffer
 
-" Sau khi enable buffer: SELECT từ Z_I_AgencyConfig sẽ đọc từ ABAP Shared Memory
-" Không cần thay đổi code — buffer transparent với SELECT
+" After enabling the buffer: SELECT from Z_I_AgencyConfig reads from ABAP Shared Memory
+" No code change needed — the buffer is transparent to SELECT
 
-" ⚠️ Buffer phù hợp cho:
-"   - Config/customizing tables (ít thay đổi)
+" ⚠️ The buffer is suitable for:
+"   - Config/customizing tables (rarely change)
 "   - Reference data (currencies, country codes)
-"   - NOT cho transactional data (orders, inventory)
+"   - NOT for transactional data (orders, inventory)
 ```
 
 Source: https://community.sap.com/t5/technology-blog-posts-by-sap/sap-hana-and-abap-performance-tuning-a-guide-to-caches-and-buffers/ba-p/14318925
@@ -605,19 +603,19 @@ Source: https://community.sap.com/t5/technology-blog-posts-by-sap/sap-hana-and-a
 
 ## 11. Profiling Tools — SAT, ST05, ATC
 
-### ST05 — SQL Trace (quan trọng nhất)
+### ST05 — SQL Trace (most important)
 
 ```
 Transaction: ST05
 1. Turn on SQL trace: "Activate Trace" button
-2. Thực hiện action cần measure trên Fiori
+2. Run the action to be measured in Fiori
 3. ST05 → "Deactivate Trace"
 4. "Display Trace" → filter by program = behavior pool class name
 
-Tìm:
-  - Số lần execute cùng 1 SELECT → N+1 problem
-  - SELECT * (tất cả fields) → cần thu hẹp
-  - SELECT không có WHERE index fields → full table scan
+Look for:
+  - The same SELECT executed many times → N+1 problem
+  - SELECT * (all fields) → needs narrowing
+  - SELECT without index fields in WHERE → full table scan
   - Execution time > 100ms → bottleneck
 ```
 
@@ -625,22 +623,22 @@ Tìm:
 
 ```
 Transaction: SAT
-1. "New Trace" → chọn program = Z_*_BP (behavior pool class)
-   hoặc trace theo user
-2. "Activate" → thực hiện action → "Deactivate"
+1. "New Trace" → choose program = Z_*_BP (behavior pool class)
+   or trace by user
+2. "Activate" → run the action → "Deactivate"
 3. Analyze:
    - Hit list: sorted by gross time → top 10 most expensive methods
-   - Call hierarchy: xem nested calls
-   - ABAP statements: xem LOOP, SELECT hot spots
+   - Call hierarchy: view nested calls
+   - ABAP statements: view LOOP and SELECT hot spots
 ```
 
 ### ATC — ABAP Test Cockpit (automatic checks)
 
 ```
 Transaction: ATC
-Check variants cho RAP:
-  - "ABAP_CLOUD_READINESS" → kiểm tra clean core compliance
-  - "PERFORMANCE" → tìm SELECT *, FAE issues, nested loops
+Check variants for RAP:
+  - "ABAP_CLOUD_READINESS" → checks clean core compliance
+  - "PERFORMANCE" → finds SELECT *, FAE issues, nested loops
   
 ADT: Right-click behavior pool → Run As → ABAP Test Cockpit
 ```
@@ -648,7 +646,7 @@ ADT: Right-click behavior pool → Run As → ABAP Test Cockpit
 ### Quick diagnostic pattern
 
 ```abap
-" Add GET_RUN_TIME logging trong handler để measure
+" Add GET_RUN_TIME logging in the handler to measure
 DATA: lv_start TYPE i,
       lv_end   TYPE i.
 
@@ -670,10 +668,10 @@ ENDIF.
 
 ## 12. Anti-Patterns
 
-### ❌ AP-PERF-01: EML trong LOOP
+### ❌ AP-PERF-01: EML inside a LOOP
 
 ```abap
-" ❌ WRONG — N calls thay vì 1
+" ❌ WRONG — N calls instead of 1
 LOOP AT keys INTO DATA(ls_key).
   READ ENTITIES OF z_i_travel IN LOCAL MODE ...
     WITH VALUE #( ( %tky = ls_key-%tky ) )  " ← 1 key/call
@@ -682,7 +680,7 @@ ENDLOOP.
 
 " ✅ CORRECT — 1 bulk call
 READ ENTITIES OF z_i_travel IN LOCAL MODE ...
-  WITH CORRESPONDING #( keys )   " ← tất cả keys
+  WITH CORRESPONDING #( keys )   " ← all keys
   RESULT DATA(lt_all).
 ```
 
@@ -707,10 +705,10 @@ SELECT FROM zcustomer FIELDS customer_id, customer_name
 
 ---
 
-### ❌ AP-PERF-03: Virtual element với DB call
+### ❌ AP-PERF-03: Virtual element with DB call
 
 ```abap
-" ❌ WRONG — DB call trong virtual element = N queries cho N rows
+" ❌ WRONG — DB call in a virtual element = N queries for N rows
 METHOD if_sadl_exit_calc_element_read~calculate.
   LOOP AT in_business_data ASSIGNING FIELD-SYMBOL(<row>).
     SELECT SINGLE price FROM zrates    " ← DB call per row!
@@ -719,7 +717,7 @@ METHOD if_sadl_exit_calc_element_read~calculate.
   ENDLOOP.
 ENDMETHOD.
 
-" ✅ CORRECT — pre-load tất cả rates trước LOOP
+" ✅ CORRECT — pre-load all rates before the LOOP
 METHOD if_sadl_exit_calc_element_read~calculate.
   " Extract all currencies first
   DATA lt_currencies TYPE SORTED TABLE OF zrates WITH UNIQUE KEY currency.
@@ -745,10 +743,10 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-PERF-04: Heavy sync processing trong save_modified
+### ❌ AP-PERF-04: Heavy sync processing in save_modified
 
 ```abap
-" ❌ WRONG — blocking logic trong save_modified, user waits
+" ❌ WRONG — blocking logic in save_modified, user waits
 METHOD save_modified.
   LOOP AT update-inventory INTO DATA(ls_update).
     " Complex calculation: 5-30 seconds
@@ -769,14 +767,14 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-PERF-05: Side effects thiếu → Fiori reload toàn entity
+### ❌ AP-PERF-05: Missing side effects → Fiori reloads the whole entity
 
 ```abap
-" ❌ WRONG — không khai báo side effects
+" ❌ WRONG — side effects not declared
 define behavior for Z_I_Travel ... {
   determination setTotalPrice on modify { field BookingFee; }
-  " Side effects không khai báo → Fiori không biết TotalPrice thay đổi
-  " → Fiori reload toàn bộ entity sau mỗi change → nhiều round-trips
+  " Side effects not declared → Fiori does not know TotalPrice changed
+  " → Fiori reloads the whole entity after every change → many round-trips
 }
 
 " ✅ CORRECT
@@ -784,26 +782,26 @@ define behavior for Z_I_Travel ... {
   determination setTotalPrice on modify { field BookingFee; }
 
   side effects {
-    field BookingFee affects field TotalPrice;   " ← Fiori chỉ reload TotalPrice
+    field BookingFee affects field TotalPrice;   " ← Fiori reloads only TotalPrice
   }
 }
 ```
 
 ---
 
-### ❌ AP-PERF-06: SELECT ALL FIELDS trong validation với large tables
+### ❌ AP-PERF-06: SELECT ALL FIELDS in validation with large tables
 
 ```abap
-" ❌ WRONG — load tất cả fields, chỉ cần 1
+" ❌ WRONG — loads all fields, only 1 is needed
 SELECT FROM zcustomer
-  FIELDS *              " ← load tất cả columns
+  FIELDS *              " ← loads all columns
   FOR ALL ENTRIES IN @lt_fae
   WHERE customer_id = @lt_fae-customer_id
   INTO TABLE @DATA(lt_custs).
 
 " ✅ CORRECT
 SELECT FROM zcustomer
-  FIELDS customer_id    " ← chỉ field cần check existence
+  FIELDS customer_id    " ← only the field needed to check existence
   FOR ALL ENTRIES IN @lt_fae
   WHERE customer_id = @lt_fae-customer_id
   INTO TABLE @DATA(lt_custs).
@@ -815,32 +813,32 @@ SELECT FROM zcustomer
 
 ```
 BEHAVIOR POOL:
-[ ] Không có EML (READ/MODIFY ENTITIES) bên trong LOOP
-[ ] Action result: 1 bulk READ sau MODIFY, không READ trong LOOP
-[ ] Validation DB check: dùng FAE pattern, không SELECT in LOOP
-[ ] FAE input: DISCARDING DUPLICATES + DELETE IS INITIAL trước FAE
-[ ] Lookup tables: dùng SORTED TABLE với binary search key
-[ ] field_symbols hoặc DATA(...) thay vì work area copy trong large LOOP
+[ ] No EML (READ/MODIFY ENTITIES) inside a LOOP
+[ ] Action result: 1 bulk READ after MODIFY, no READ inside a LOOP
+[ ] Validation DB check: use the FAE pattern, no SELECT in a LOOP
+[ ] FAE input: DISCARDING DUPLICATES + DELETE IS INITIAL before FAE
+[ ] Lookup tables: use a SORTED TABLE with a binary search key
+[ ] field_symbols or DATA(...) instead of work area copy in large LOOP
 
 CDS:
-[ ] Aggregation (SUM, COUNT) → trong CDS, không trong ABAP LOOP
-[ ] Multi-table join → CDS join, không ABAP nested loop
-[ ] Virtual elements chỉ dùng cho simple calc, không DB call bên trong
-[ ] List page fields: không có heavy virtual elements
+[ ] Aggregation (SUM, COUNT) → in CDS, not in an ABAP LOOP
+[ ] Multi-table join → CDS join, not an ABAP nested loop
+[ ] Virtual elements only for simple calculations, no DB call inside
+[ ] List page fields: no heavy virtual elements
 
 DRAFT:
-[ ] Activate optimized dùng thay vì Activate (large BOs)
-[ ] Side effects khai báo cho tất cả determination outputs
-[ ] (always) trong Prepare chỉ cho critical validations
+[ ] Use Activate optimized instead of Activate (large BOs)
+[ ] Side effects declared for all determination outputs
+[ ] (always) in Prepare only for critical validations
 
 BACKGROUND:
-[ ] Long-running tasks (>2s) → bgPF trong save_modified
+[ ] Long-running tasks (>2s) → bgPF in save_modified
 [ ] bgPF class implement IF_SERIALIZABLE_OBJECT
-[ ] bgPF result được update qua EML (external consumer) sau commit
+[ ] bgPF result is updated via EML (external consumer) after commit
 
 TOOLS:
-[ ] ST05 trace chạy để verify không có N+1 queries
-[ ] SAT run để identify top time-consuming methods
+[ ] ST05 trace run to verify there are no N+1 queries
+[ ] SAT run to identify the most time-consuming methods
 [ ] ATC PERFORMANCE checks pass
 ```
 
@@ -848,11 +846,11 @@ TOOLS:
 
 ## 14. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
 | SAP Help — bgPF | https://help.sap.com/docs/abap-cloud/abap-concepts/background-processing-framework | bgPF API, IF_SERIALIZABLE_OBJECT |
 | SAP Community — bgPF intro | https://community.sap.com/t5/technology-blog-posts-by-sap/introducing-the-background-processing-framework/ba-p/13579056 | bgPF concepts, use cases |
-| GitHub — bgPF + Side Effects sample | https://github.com/SAP-samples/abap-platform-bgpf-appl-log-events-side-effects | Full code sample với bgPF |
+| GitHub — bgPF + Side Effects sample | https://github.com/SAP-samples/abap-platform-bgpf-appl-log-events-side-effects | Full code sample with bgPF |
 | SAP Community — Virtual Elements performance | https://community.sap.com/t5/application-development-and-automation-blog-posts/enhancing-rap-performance-the-impact-of-virtual-elements-on-key-metrics/ba-p/14005353 | Virtual element impact analysis |
 | SAP Community — HANA tuning & Entity Buffer | https://community.sap.com/t5/technology-blog-posts-by-sap/sap-hana-and-abap-performance-tuning-a-guide-to-caches-and-buffers/ba-p/14318925 | Entity buffer, propagated buffer (S/4 2025) |
 | SAP Community — Entity Buffer for config | https://community.sap.com/t5/technology-blog-posts-by-sap/how-to-enable-buffering-for-the-rap-bo-of-a-customizing-table/ba-p/14121303 | How to enable entity buffer |

@@ -1,27 +1,27 @@
 # RAP — Draft Handling
 
-Hướng dẫn đầy đủ về RAP Draft: draft table setup, draft actions, ETag/locking,
-Prepare action, `with additional implementation`, projection BDEF, và debug patterns.
+Complete guide to RAP Draft: draft table setup, draft actions, ETag/locking,
+Prepare action, `with additional implementation`, projection BDEF, and debug patterns.
 
-> **Đọc file này khi:** câu hỏi về draft, `with draft`, draft table, `total etag`,
+> **Read this file when:** the question is about draft, `with draft`, draft table, `total etag`,
 > `draft action Edit/Activate/Discard/Resume`, `draft determine action Prepare`,
-> `use draft` trong projection, ETag validation, lock expired, draft concurrency,
+> `use draft` in a projection, ETag validation, lock expired, draft concurrency,
 > `with additional implementation`, draft + late numbering.
 
 ---
 
 ## Table of Contents
 
-1. [Draft Concept — Tổng quan](#1-draft-concept--tổng-quan)
-2. [Draft Lifecycle — Từ Edit đến Activate](#2-draft-lifecycle--từ-edit-đến-activate)
-3. [Draft Table — Cấu trúc bắt buộc](#3-draft-table--cấu-trúc-bắt-buộc)
-4. [BDEF — Cú pháp đầy đủ cho draft-enabled BO](#4-bdef--cú-pháp-đầy-đủ-cho-draft-enabled-bo)
-5. [ETag và Total ETag — Concurrency control](#5-etag-và-total-etag--concurrency-control)
-6. [Draft Actions — Chi tiết từng action](#6-draft-actions--chi-tiết-từng-action)
+1. [Draft Concept — Overview](#1-draft-concept--overview)
+2. [Draft Lifecycle — From Edit to Activate](#2-draft-lifecycle--from-edit-to-activate)
+3. [Draft Table — Required Structure](#3-draft-table--required-structure)
+4. [BDEF — Full Syntax for a Draft-Enabled BO](#4-bdef--full-syntax-for-a-draft-enabled-bo)
+5. [ETag and Total ETag — Concurrency Control](#5-etag-and-total-etag--concurrency-control)
+6. [Draft Actions — Details of Each Action](#6-draft-actions--details-of-each-action)
 7. [draft determine action Prepare](#7-draft-determine-action-prepare)
 8. [with additional implementation — Custom draft logic](#8-with-additional-implementation--custom-draft-logic)
 9. [Projection BDEF — use draft](#9-projection-bdef--use-draft)
-10. [EML với draft instances — %is_draft](#10-eml-với-draft-instances--is_draft)
+10. [EML with Draft Instances — %is_draft](#10-eml-with-draft-instances--is_draft)
 11. [Draft + Composition (Parent-Child)](#11-draft--composition-parent-child)
 12. [Draft + Late Numbering](#12-draft--late-numbering)
 13. [Draft + CDS Table Entity (ABAP 8.16+)](#13-draft--cds-table-entity-abap-816)
@@ -33,30 +33,30 @@ Prepare action, `with additional implementation`, projection BDEF, và debug pat
 
 ---
 
-## 1. Draft Concept — Tổng quan
+## 1. Draft Concept — Overview
 
-**Draft** = bản tạm thời của BO instance, chưa được persist vào active (production) table.
-User có thể edit, save draft nhiều lần, rồi mới Activate (chuyển thành active).
+**Draft** = a temporary version of a BO instance that has not yet been persisted to the active (production) table.
+The user can edit and save the draft multiple times, and only then Activate it (turn it into the active version).
 
 ```
-Khi nào dùng draft:
-  ✅ Fiori transactional apps (Create/Edit object page với auto-save)
-  ✅ Ứng dụng cần multi-step workflow trước khi confirm
-  ✅ Khi user cần đóng browser giữa chừng, mở lại tiếp tục
-  ✅ Cần user review trước khi commit (Prepare → validate trước save)
+When to use draft:
+  ✅ Fiori transactional apps (Create/Edit object page with auto-save)
+  ✅ Applications that need a multi-step workflow before confirmation
+  ✅ When the user needs to close the browser midway and resume later
+  ✅ When the user must review before commit (Prepare → validate before save)
 
-Khi KHÔNG cần draft:
-  ❌ Simple list report hoặc read-only app
-  ❌ Immediate-save scenarios (không cần "Save" button concept)
+When draft is NOT needed:
+  ❌ Simple list report or read-only app
+  ❌ Immediate-save scenarios (no "Save" button concept)
   ❌ Background processing / batch jobs
 
-Draft = SAP-standard feature của Fiori Elements OData V4 apps.
-Hầu hết Fiori transactional apps dùng draft.
+Draft = SAP-standard feature of Fiori Elements OData V4 apps.
+Most Fiori transactional apps use draft.
 ```
 
 ---
 
-## 2. Draft Lifecycle — Từ Edit đến Activate
+## 2. Draft Lifecycle — From Edit to Activate
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -114,12 +114,12 @@ Hầu hết Fiori transactional apps dùng draft.
 
 ---
 
-## 3. Draft Table — Cấu trúc bắt buộc
+## 3. Draft Table — Required Structure
 
-Draft table phải có **cùng fields với CDS entity** + **draft admin include**.
+The draft table must have the **same fields as the CDS entity** + the **draft admin include**.
 
 ```abap
-" Active table (ví dụ)
+" Active table (example)
 @EndUserText.label: 'Travel'
 define table ztravel {
   key client         : abap.clnt not null;
@@ -133,11 +133,11 @@ define table ztravel {
   local_last_changed_at : timestampl;
 }
 
-" Draft table — cùng fields + SYCH_BDL_DRAFT_ADMIN_INC
+" Draft table — same fields + SYCH_BDL_DRAFT_ADMIN_INC
 @EndUserText.label: 'Travel Draft'
 define table ztravel_d {
   key client         : abap.clnt not null;
-  key travel_id      : /dmo/travel_id not null;   " ← cùng key
+  key travel_id      : /dmo/travel_id not null;   " ← same key
   agency_id          : /dmo/agency_id;
   customer_id        : /dmo/customer_id;
   begin_date         : /dmo/begin_date;
@@ -145,45 +145,45 @@ define table ztravel_d {
   overall_status     : /dmo/overall_status;
   last_changed_at    : timestampl;
   local_last_changed_at : timestampl;
-  " ⚠️ Draft admin fields — bắt buộc
+  " ⚠️ Draft admin fields — required
   include SYCH_BDL_DRAFT_ADMIN_INC;
 }
 ```
 
-**Draft admin include `SYCH_BDL_DRAFT_ADMIN_INC` chứa:**
+**Draft admin include `SYCH_BDL_DRAFT_ADMIN_INC` contains (verify field list):**
 
-| Field | Type | Ý nghĩa |
+| Field | Type | Meaning |
 |---|---|---|
-| `draftentitycreationdatetime` | `UTCLong` | Khi nào draft được tạo |
-| `draftentitylastchangedatetime` | `UTCLong` | Lần cuối draft được modified |
-| `draftadministrativeuuid` | `sysuuid_x16` | UUID định danh draft entry |
-| `hasdraftentity` | `abap_bool` | Active instance có draft không |
+| `draftentitycreationdatetime` | `UTCLong` | When the draft was created |
+| `draftentitylastchangedatetime` | `UTCLong` | When the draft was last modified |
+| `draftadministrativeuuid` | `sysuuid_x16` | UUID identifying the draft entry |
+| `hasdraftentity` | `abap_bool` | Whether the active instance has a draft |
 | `draftentityoperationcode` | `c(1)` | C = Create draft, U = Update/Edit draft |
-| `inprocessbyuser` | `uname` | User đang giữ lock |
-| `lastchangedbyuser` | `uname` | User cuối cùng sửa draft |
+| `inprocessbyuser` | `uname` | User currently holding the lock |
+| `lastchangedbyuser` | `uname` | User who last changed the draft |
 | `enqueuestarttimestamp` | `UTCLong` | Lock start time |
 
-> ✅ **Quick fix**: Trong ADT sau khi khai báo `draft table ztravel_d` trong BDEF,
-> nếu table chưa tồn tại → Quick Fix (Ctrl+1) → **Generate Draft Table** →
-> ADT tự tạo đúng structure với draft admin include.
+> ✅ **Quick fix**: In ADT, after declaring `draft table ztravel_d` in the BDEF,
+> if the table does not exist yet → Quick Fix (Ctrl+1) → **Generate Draft Table** →
+> ADT creates the correct structure with the draft admin include.
 >
-> Source: SAP Learning — draft table được tạo tự động bởi Quick Fix trong ADT sau khi khai báo `draft table` trong BDEF
+> Source: SAP Learning — the draft table is generated automatically by Quick Fix in ADT after declaring `draft table` in the BDEF
 
 ---
 
-## 4. BDEF — Cú pháp đầy đủ cho draft-enabled BO
+## 4. BDEF — Full Syntax for a Draft-Enabled BO
 
 ```abap
-" Interface BDEF — đầy đủ draft syntax
+" Interface BDEF — full draft syntax
 managed implementation in class zbp_i_z_travel unique;
 strict ( 2 );
-with draft;                        " ← 1: Enable draft cho toàn BO
+with draft;                        " ← 1: Enable draft for the whole BO
 
 define behavior for Z_I_Travel alias Travel
   persistent table ztravel
   draft table ztravel_d            " ← 2: Draft table
   lock master
-  total etag LastChangedAt         " ← 3: Total ETag (bắt buộc cho draft)
+  total etag LastChangedAt         " ← 3: Total ETag (required for draft)
   etag master LocalLastChangedAt  " ← 4: Instance ETag
   authorization master ( global )
 {
@@ -198,7 +198,7 @@ define behavior for Z_I_Travel alias Travel
   update;
   delete;
 
-  association _Booking { create; with draft; }   " ← 5: child cũng phải "with draft"
+  association _Booking { create; with draft; }   " ← 5: child must also be "with draft"
 
   " ── Draft Actions ──────────────────────────────────
   draft action Edit;                             " ← 6: Copy active → draft, set lock
@@ -238,12 +238,12 @@ define behavior for Z_I_Travel alias Travel
   }
 }
 
-" Child entity phải có draft table riêng
+" Child entity must have its own draft table
 define behavior for Z_I_Booking alias Booking
   persistent table zbooking
-  draft table zbooking_d           " ← child draft table riêng biệt
-  lock dependent by _Travel        " ← lock từ parent
-  etag dependent by _Travel        " ← ETag từ parent
+  draft table zbooking_d           " ← separate child draft table
+  lock dependent by _Travel        " ← lock from parent
+  etag dependent by _Travel        " ← ETag from parent
   authorization dependent by _Travel
 {
   field ( readonly ) BookingId, TravelId;
@@ -257,33 +257,33 @@ define behavior for Z_I_Booking alias Booking
 
 ---
 
-## 5. ETag và Total ETag — Concurrency control
+## 5. ETag and Total ETag — Concurrency Control
 
-RAP draft dùng **hai loại ETag** với mục đích khác nhau:
+RAP draft uses **two kinds of ETag** with different purposes:
 
 ```
-etag master <field>       = Optimistic concurrency cho ENTITY instance
-total etag <field>        = Concurrency giữa ACTIVE và DRAFT version
+etag master <field>       = Optimistic concurrency for an ENTITY instance
+total etag <field>        = Concurrency between the ACTIVE and DRAFT versions
 ```
 
-### Total ETag — tại sao bắt buộc
+### Total ETag — why it is required
 
-Total ETag là designated field trong draft-enabled BO dùng để xác định changes giữa active version và draft version. Nếu Total ETag trong active instance khác với giá trị khi draft được tạo → active đã bị thay đổi sau khi draft được tạo → draft invalid → Resume bị từ chối.
+Total ETag is a designated field in a draft-enabled BO used to detect changes between the active version and the draft version. If the Total ETag in the active instance differs from the value when the draft was created → the active instance was changed after the draft was created → the draft is invalid → Resume is rejected.
 
 ```abap
 " Total ETag requirements:
-" 1. Giá trị trong ACTIVE version LUÔN thay đổi khi active được modified
-" 2. Giá trị trong DRAFT instance KHÔNG thay đổi trong suốt draft lifetime
+" 1. The value in the ACTIVE version ALWAYS changes when the active instance is modified
+" 2. The value in the DRAFT instance does NOT change during the draft lifetime
 
-" ✅ CORRECT — dùng LastChangedAt (timestamp) làm total etag
-lock master total etag LastChangedAt   " ← thay đổi mỗi khi active được saved
+" ✅ CORRECT — use LastChangedAt (timestamp) as the total etag
+lock master total etag LastChangedAt   " ← changes every time the active instance is saved
 etag master LocalLastChangedAt         " ← entity-level ETag
 
-" ❌ WRONG — dùng field không thay đổi khi update
-lock master total etag TravelId        " ← không thay đổi → ETag không phát hiện conflict
+" ❌ WRONG — use a field that does not change on update
+lock master total etag TravelId        " ← never changes → ETag cannot detect conflicts
 ```
 
-### ETag flow trong conflict scenario
+### ETag flow in a conflict scenario
 
 ```
 Timeline:
@@ -300,7 +300,7 @@ Resume check:
 
 ---
 
-## 6. Draft Actions — Chi tiết từng action
+## 6. Draft Actions — Details of Each Action
 
 ### `draft action Edit`
 
@@ -337,7 +337,7 @@ METHOD draft_action_edit.
 ENDMETHOD.
 ```
 
-> ℹ️ `draft action Edit` với `with additional implementation` cho phép thêm custom logic. Method được gọi TRƯỚC khi framework copy active → draft.
+> ℹ️ `draft action Edit` with `with additional implementation` allows adding custom logic. The method is called BEFORE the framework copies active → draft.
 
 ### `draft action Activate [optimized]`
 
@@ -348,11 +348,11 @@ ENDMETHOD.
 " Triggers save sequence (validations, determinations on save, save_modified)
 
 " Activate vs Activate optimized:
-draft action Activate;            " ← re-save tất cả entities (kể cả unchanged)
-draft action Activate optimized;  " ← chỉ save CHANGED entities → performance
+draft action Activate;            " ← re-saves all entities (including unchanged ones)
+draft action Activate optimized;  " ← saves only CHANGED entities → performance
 
-" Best practice cho production: dùng "optimized"
-" Kết hợp với (always) trong Prepare cho critical validations
+" Best practice for production: use "optimized"
+" Combine with (always) in Prepare for critical validations
 draft action Activate optimized;
 draft determine action Prepare {
   validation ( always ) validateMandatory;   " ← force check even if unchanged
@@ -369,7 +369,7 @@ draft determine action Prepare {
 
 draft action Discard with additional implementation;
 
-" Custom handler — dùng để cleanup custom data khi discard
+" Custom handler — used to clean up custom data on discard
 METHOD draft_action_discard.
   LOOP AT keys INTO DATA(ls_key).
     " e.g. delete temporary attachments
@@ -393,8 +393,8 @@ ENDMETHOD.
 
 draft action Resume;
 
-" Note: Resume KHÔNG cần custom implementation trong hầu hết cases
-" Framework tự handle ETag check và lock re-acquisition
+" Note: Resume does NOT need a custom implementation in most cases
+" The framework handles the ETag check and lock re-acquisition automatically
 ```
 
 > Source: `draft action Resume` sets a lock for an entity instance on the persistent database table. It is executed automatically whenever there is a modification on a draft instance whose exclusive lock has expired.
@@ -403,19 +403,19 @@ draft action Resume;
 
 ## 7. draft determine action Prepare
 
-Prepare là draft-equivalent của determine actions cho active instances.
-Chạy khi user nhấn **Save** (trước Activate) — pre-save validation & determination.
+Prepare is the draft equivalent of determine actions for active instances.
+It runs when the user clicks **Save** (before Activate) — pre-save validation & determination.
 
 ```abap
-" Syntax đầy đủ
+" Full syntax
 draft determine action Prepare {
-  " Validation: chỉ fire khi entity có changes (default)
+  " Validation: fires only if the entity has changes (default)
   validation validateDates;
 
-  " Validation với (always): LUÔN fire, kể cả entity không có changes
+  " Validation with (always): ALWAYS fires, even if the entity has no changes
   validation ( always ) validateMandatory;
 
-  " Determination với (always): LUÔN recalculate
+  " Determination with (always): ALWAYS recalculates
   determination ( always ) setAdminFields;
   determination ( always ) calculateTotalPrice;
 
@@ -423,18 +423,18 @@ draft determine action Prepare {
   validation Booking~validateFlightDate;   " ← Alias~method
 }
 
-" Mối quan hệ giữa Prepare và validation on save:
-" validation khai báo on save → phải listed trong Prepare để fire khi draft Save
-" Nếu validation KHÔNG trong Prepare → chỉ fire khi active edit (non-draft flow)
+" Relationship between Prepare and validation on save:
+" A validation declared on save → must be listed in Prepare to fire on draft Save
+" If a validation is NOT in Prepare → it only fires on active edit (non-draft flow)
 ```
 
-### (always) — khi nào bắt buộc
+### (always) — when it is required
 
 ```abap
-" ❌ WRONG — validateMandatory không trong (always)
-" Scenario: User mở draft → không đổi gì → nhấn Save
-" → Prepare fires nhưng validateMandatory bỏ qua (no changes)
-" → Mandatory field check bị miss!
+" ❌ WRONG — validateMandatory not marked (always)
+" Scenario: User opens draft → changes nothing → clicks Save
+" → Prepare fires but validateMandatory is skipped (no changes)
+" → Mandatory field check is missed!
 draft determine action Prepare {
   validation validateMandatory;   " ← fires only if entity changed
 }
@@ -451,33 +451,33 @@ draft determine action Prepare {
 ## 8. with additional implementation — Custom draft logic
 
 ```abap
-" Thêm custom logic vào draft actions — 4 actions đều hỗ trợ
+" Add custom logic to draft actions — all 4 actions support this
 draft action Edit     with additional implementation;
 draft action Activate optimized with additional implementation;
 draft action Discard  with additional implementation;
 draft action Resume   with additional implementation;
 ```
 
-### Method signatures trong behavior pool
+### Method signatures in the behavior pool
 
 ```abap
 " Behavior pool local handler
 CLASS lhc_travel DEFINITION INHERITING FROM cl_abap_behavior_handler.
   PRIVATE SECTION.
     METHODS:
-      " Edit với additional implementation
+      " Edit with additional implementation
       draft_action_edit FOR MODIFY
         IMPORTING keys FOR ACTION Travel~Edit RESULT result,
 
-      " Activate với additional implementation
+      " Activate with additional implementation
       draft_action_activate FOR MODIFY
         IMPORTING keys FOR ACTION Travel~Activate RESULT result,
 
-      " Discard với additional implementation
+      " Discard with additional implementation
       draft_action_discard FOR MODIFY
         IMPORTING keys FOR ACTION Travel~Discard RESULT result,
 
-      " Resume với additional implementation
+      " Resume with additional implementation
       draft_action_resume FOR MODIFY
         IMPORTING keys FOR ACTION Travel~Resume RESULT result.
 ENDCLASS.
@@ -501,13 +501,9 @@ CLASS lhc_travel IMPLEMENTATION.
 
   METHOD draft_action_discard.
     " Custom cleanup on discard
-    LOOP AT keys INTO DATA(ls_key).
-      DELETE FROM ztmp_draft_attach
-        WHERE travel_id = @ls_key-%key-TravelId.
-      IF sy-subrc = 0.
-        COMMIT WORK.   " ← OK in save context / draft action context
-      ENDIF.
-    ENDLOOP.
+    " No DELETE / COMMIT WORK here: DB changes only in the late save,
+    " COMMIT WORK is not allowed in RAP handler methods.
+    " Buffer the keys and delete from ztmp_draft_attach in save_modified.
   ENDMETHOD.
 
   METHOD draft_action_resume.
@@ -518,25 +514,25 @@ CLASS lhc_travel IMPLEMENTATION.
 ENDCLASS.
 ```
 
-> ⚠️ **Use sparingly**: `with additional implementation` thêm complexity.
-> Hầu hết logic nên nằm trong validations/determinations (trong Prepare),
-> hoặc `save_modified`. Custom draft action implementation chỉ dùng khi
-> thực sự cần intercept draft lifecycle (e.g. cleanup temp data on Discard).
+> ⚠️ **Use sparingly**: `with additional implementation` adds complexity.
+> Most logic should live in validations/determinations (inside Prepare),
+> or in `save_modified`. Use a custom draft action implementation only when
+> you truly need to intercept the draft lifecycle (e.g. cleaning up temp data on Discard).
 
 ---
 
 ## 9. Projection BDEF — use draft
 
-Trong projection BDEF, phải dùng `use draft` và expose tất cả draft actions bằng `use action`.
+In the projection BDEF, you must use `use draft` and expose all draft actions with `use action`.
 
 ```abap
-" Projection BDEF — syntax chuẩn
+" Projection BDEF — standard syntax
 projection;
 strict ( 2 );
-use draft;                " ← bắt buộc để enable draft trong projection
+use draft;                " ← required to enable draft in the projection
 
 define behavior for Z_C_Travel alias Travel
-  use etag                " ← inherit ETag từ interface BDEF
+  use etag                " ← inherit ETag from the interface BDEF
 {
   use create;
   use update;
@@ -545,7 +541,7 @@ define behavior for Z_C_Travel alias Travel
   use association _Booking { create; with draft; }
 
   " ── Expose draft actions ─────────────────────────────
-  use action Edit;        " ← bắt buộc expose tất cả 4 draft actions
+  use action Edit;        " ← must expose all 4 draft actions
   use action Activate;
   use action Discard;
   use action Resume;
@@ -554,26 +550,26 @@ define behavior for Z_C_Travel alias Travel
   " ── Expose regular actions ───────────────────────────
   use action acceptTravel;
 
-  " ── Expose validations (nếu cần override behavior) ──
+  " ── Expose validations (if you need to override behavior) ──
   use validation validateDates;
   use validation validateMandatory;
 }
 ```
 
-> ⚠️ **Phổ biến nhất**: Quên `use action Prepare` trong projection.
-> Khi thiếu Prepare → validations trong Prepare không được expose qua UI
-> → user Save mà không thấy validation errors.
+> ⚠️ **Most common mistake**: forgetting `use action Prepare` in the projection.
+> When Prepare is missing → validations inside Prepare are not exposed via the UI
+> → the user clicks Save without seeing validation errors.
 
 ---
 
-## 10. EML với draft instances — %is_draft
+## 10. EML with Draft Instances — %is_draft
 
 ```abap
-" %is_draft phân biệt draft instance với active instance:
+" %is_draft distinguishes a draft instance from an active instance:
 " if_abap_behv=>mk-on  → draft instance
 " if_abap_behv=>mk-off → active instance (default)
 
-" READ draft instance (bên trong handler — IN LOCAL MODE)
+" READ draft instance (inside a handler — IN LOCAL MODE)
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel FIELDS ( OverallStatus BeginDate )
   WITH VALUE #( ( %key-TravelId = lv_id
@@ -587,24 +583,24 @@ READ ENTITIES OF z_i_travel IN LOCAL MODE
                   %is_draft     = if_abap_behv=>mk-off ) )  " ← explicit active
   RESULT DATA(lt_active).
 
-" ✅ Best practice: dùng CORRESPONDING #( keys ) — keys tự có %is_draft correct
+" ✅ Best practice: use CORRESPONDING #( keys ) — keys already have %is_draft set correctly
 READ ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel FIELDS ( OverallStatus )
-  WITH CORRESPONDING #( keys )   " ← %tky = %key + %is_draft đã set đúng
+  WITH CORRESPONDING #( keys )   " ← %tky = %key + %is_draft already set correctly
   RESULT DATA(lt_result).
 
-" ✅ Luôn dùng %tky trong MODIFY của draft BO (không dùng %key trực tiếp)
+" ✅ Always use %tky in MODIFY for a draft BO (do not use %key directly)
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel UPDATE FIELDS ( OverallStatus )
   WITH VALUE #( FOR key IN keys
-                ( %tky         = key-%tky   " ← %tky bao gồm %is_draft
+                ( %tky         = key-%tky   " ← %tky includes %is_draft
                   OverallStatus = 'A' ) ).
 ```
 
-### Check inside handler: draft hay active?
+### Check inside handler: draft or active?
 
 ```abap
-" Kiểm tra handler đang xử lý draft hay active instance
+" Check whether the handler is processing a draft or an active instance
 METHOD validateDates.
   READ ENTITIES OF z_i_travel IN LOCAL MODE
     ENTITY Travel FIELDS ( TravelId BeginDate EndDate )
@@ -612,12 +608,12 @@ METHOD validateDates.
     RESULT DATA(lt_travels).
 
   LOOP AT lt_travels INTO DATA(ls_travel).
-    " Nếu cần xử lý khác nhau cho draft vs active:
+    " If draft and active need different handling:
     IF ls_travel-%is_draft = if_abap_behv=>mk-on.
-      " Đây là draft instance (trong Prepare)
-      " Có thể validate ít strict hơn (allow partial saves)
+      " This is a draft instance (inside Prepare)
+      " Validation can be less strict (allow partial saves)
     ELSE.
-      " Đây là active instance (non-draft save)
+      " This is an active instance (non-draft save)
       " Full validation
     ENDIF.
   ENDLOOP.
@@ -628,11 +624,11 @@ ENDMETHOD.
 
 ## 11. Draft + Composition (Parent-Child)
 
-Khi BO có composition hierarchy, **tất cả entities trong composition tree phải có draft table riêng**.
-Draft action chỉ khai báo ở **root entity** (lock master).
+When a BO has a composition hierarchy, **every entity in the composition tree must have its own draft table**.
+Draft actions are declared only on the **root entity** (lock master).
 
 ```abap
-" Đúng cấu trúc cho Travel → Booking → BookingSupplements
+" Correct structure for Travel → Booking → BookingSupplements
 managed implementation in class zbp_i_z_travel unique;
 strict ( 2 );
 with draft;
@@ -655,14 +651,14 @@ define behavior for Z_I_Travel alias Travel
     validation validateDates;
     validation Booking~validateFlight;       " ← child validation
   }
-  association _Booking { create; with draft; }   " ← "with draft" bắt buộc
+  association _Booking { create; with draft; }   " ← "with draft" required
   ...
 }
 
-" CHILD entity — lock/auth dependent từ parent
+" CHILD entity — lock/auth dependent on parent
 define behavior for Z_I_Booking alias Booking
   persistent table zbooking
-  draft table zbooking_d         " ← riêng biệt
+  draft table zbooking_d         " ← separate
   lock dependent by _Travel      " ← parent lock
   etag dependent by _Travel      " ← parent ETag
   authorization dependent by _Travel
@@ -677,7 +673,7 @@ define behavior for Z_I_Booking alias Booking
 " GRANDCHILD entity
 define behavior for Z_I_BookingSuppl alias BookingSuppl
   persistent table zbookingsupp
-  draft table zbookingsupp_d     " ← riêng biệt
+  draft table zbookingsupp_d     " ← separate
   lock dependent by _Booking
   etag dependent by _Booking
   authorization dependent by _Booking
@@ -688,19 +684,19 @@ define behavior for Z_I_BookingSuppl alias BookingSuppl
 }
 ```
 
-> ⚠️ **Không được direct create child** trong draft BO từ external consumer.
-> Direct create operations on child instances (có syntax OK trong BDL, nhưng short dump xảy ra lúc runtime).
-> → Luôn create child thông qua parent association: `CREATE BY \_Booking`.
+> ⚠️ **Do not create a child directly** in a draft BO from an external consumer.
+> Direct create operations on child instances (the BDL syntax is OK, but a short dump occurs at runtime).
+> → Always create the child through the parent association: `CREATE BY \_Booking`.
 
 ---
 
 ## 12. Draft + Late Numbering
 
-Late numbering không được hỗ trợ trong draft-enabled BOs theo SAP keyword documentation.
-Dùng **early numbering** hoặc **managed numbering** thay thế.
+Late numbering works with draft-enabled BOs only if the draft table has the additional key field `DRAFTUUID` (raw 16).
+Otherwise use **early numbering** or **managed numbering**.
 
 ```abap
-" ✅ CORRECT cho draft: managed numbering (framework gán UUID tự động)
+" ✅ CORRECT for draft: managed numbering (the framework assigns the UUID automatically)
 define behavior for Z_I_Travel alias Travel
   persistent table ztravel
   draft table ztravel_d
@@ -710,17 +706,17 @@ define behavior for Z_I_Travel alias Travel
   ...
 }
 
-" ✅ CORRECT cho draft: early numbering (gán key trong create handler)
+" ✅ CORRECT for draft: early numbering (assign the key in the create handler)
 define behavior for Z_I_Travel alias Travel ... {
-  field ( readonly ) TravelId;   " ← readonly, key set trong create handler
+  field ( readonly ) TravelId;   " ← readonly, key set in the create handler
 
-  " Trong CREATE handler:
-  " LOOP AT entities → assign TravelId từ number range
+  " In the CREATE handler:
+  " LOOP AT entities → assign TravelId from number range
   " Key available IMMEDIATELY → no late numbering needed
 }
 
-" ❌ WRONG — late numbering với draft
-" late numbering      " ← không combine với "with draft"
+" ⚠️ late numbering with draft — the draft table needs the extra key field DRAFTUUID
+" late numbering      " ← only with DRAFTUUID key in the draft table
 " etag master LastChangedAt  " ← late numbering BDEF header
 ```
 
@@ -728,21 +724,21 @@ define behavior for Z_I_Travel alias Travel ... {
 
 ## 13. Draft + CDS Table Entity (ABAP 8.16+)
 
-CDS Table Entities không có syntax cho phép draft persistence được handle trực tiếp. Không thể dùng `draft table` directive với CDS Table Entity làm persistence. Ngoài ra, CDS Table Entities không support extensions.
+CDS Table Entities have no syntax that lets draft persistence be handled directly. You cannot use the `draft table` directive with a CDS Table Entity as the persistence. In addition, CDS Table Entities do not support extensions.
 
 ```abap
-" ⚠️ Limitation (tính đến Feb 2026 — ABAP 8.16):
-" CDS Table Entity as persistence → vẫn cần separate classic DDIC draft table
+" ⚠️ Limitation (as of Feb 2026 — ABAP 8.16, verify):
+" CDS Table Entity as persistence → still needs a separate classic DDIC draft table
 
-" ❌ KHÔNG có syntax này:
+" ❌ This syntax does NOT exist:
 define behavior for Z_I_Travel alias Travel
-  persistent cds entity ZTE_Travel     " ← CDS Table Entity
-  draft cds entity ZTE_Travel_D        " ← KHÔNG tồn tại
+  persistent table ZTE_Travel          " ← CDS Table Entity (persistent table accepts it)
+  draft cds entity ZTE_Travel_D        " ← does NOT exist
 
-" ✅ WORKAROUND (vẫn dùng classic DDIC draft table):
+" ✅ WORKAROUND (still use a classic DDIC draft table):
 define behavior for Z_I_Travel alias Travel
-  persistent cds entity ZTE_Travel     " ← CDS Table Entity làm active persistence
-  draft table ztravel_d                " ← classic DDIC table làm draft table
+  persistent table ZTE_Travel          " ← CDS Table Entity as active persistence
+  draft table ztravel_d                " ← classic DDIC table as draft table
   lock master total etag LastChangedAt
 {
   ...
@@ -755,27 +751,27 @@ define behavior for Z_I_Travel alias Travel
 
 ```
 PESSIMISTIC LOCK (exclusive draft lock):
-  → Khi user click Edit: active record bị locked
-  → Không ai khác có thể Edit cùng lúc
-  → Lock timeout: mặc định 10 phút inactivity
-  → Sau timeout: lock expires, draft vẫn còn, user cần Resume
+  → When the user clicks Edit: the active record is locked
+  → No one else can Edit at the same time
+  → Lock timeout: 10 minutes of inactivity by default (verify; configurable)
+  → After timeout: the lock expires, the draft remains, the user needs to Resume
 
 OPTIMISTIC LOCK (Total ETag):
-  → Detect conflicts khi Resume sau khi lock expired
-  → So sánh Total ETag: draft (khi tạo) vs active (hiện tại)
-  → Match → OK, Resume thành công
-  → Mismatch → Conflict, user phải reload
+  → Detects conflicts on Resume after the lock expired
+  → Compare Total ETag: draft (at creation) vs active (current)
+  → Match → OK, Resume succeeds
+  → Mismatch → Conflict, the user must reload
 ```
 
 ```abap
-" Lock configuration trong BDEF:
+" Lock configuration in the BDEF:
 lock master                   " ← pessimistic: exclusive lock per user
 total etag LastChangedAt      " ← optimistic: ETag for conflict detection
 
-" ❌ WRONG — thiếu total etag khi dùng draft
+" ❌ WRONG — missing total etag when using draft
 define behavior for Z_I_Travel alias Travel
   draft table ztravel_d
-  lock master                  " ← thiếu total etag → activation error
+  lock master                  " ← missing total etag → activation error
 {
   ...
 }
@@ -796,51 +792,51 @@ define behavior for Z_I_Travel alias Travel
 ### Problem: "Draft entry still exists after Activate"
 
 ```
-Symptom: Sau khi user Save, draft entry vẫn còn trong draft table
-Root cause: Validation failed → Activate bị blocked → draft not deleted
+Symptom: After the user clicks Save, the draft entry still exists in the draft table
+Root cause: Validation failed → Activate is blocked → draft not deleted
 Debug:
-  1. Check Fiori Network tab → POST request tới Prepare:
-     response có "target" fields với error messages không?
-  2. Check: validation listed trong Prepare không?
-  3. Check: validation fires cho đúng trigger (create/field)?
-  4. SE16 → draft table → xem record còn đó không
+  1. Check the Fiori Network tab → POST request to Prepare:
+     does the response contain "target" fields with error messages?
+  2. Check: is the validation listed in Prepare?
+  3. Check: does the validation fire on the right trigger (create/field)?
+  4. SE16 → draft table → check whether the record is still there
 ```
 
 ### Problem: "Resume rejected — ETag mismatch"
 
 ```
-Symptom: User mở lại draft sau khi lock expired → "Record changed by another user"
-Root cause: Active record bị thay đổi sau khi draft được tạo
+Symptom: User reopens a draft after the lock expired → "Record changed by another user"
+Root cause: The active record was changed after the draft was created
 Debug:
   1. SE16 → draft table → field draftentitylastchangedatetime
   2. SE16 → active table → field last_changed_at
-  3. So sánh: active bị sửa sau T(draft created)?
+  3. Compare: was the active record modified after T(draft created)?
      YES → expected behavior
-     NO  → total etag field không update đúng khi active modified
+     NO  → the total etag field is not updated correctly when the active record is modified
 Fix:
-  → Đảm bảo total etag field (e.g. LastChangedAt) được update
-    trong MỌIMODIFY operation của active record
+  → Make sure the total etag field (e.g. LastChangedAt) is updated
+    in EVERY MODIFY operation on the active record
 ```
 
 ### Problem: "Validation not firing on draft Save"
 
 ```
-Root causes (theo thứ tự check):
-  1. Validation không có trong Prepare → thêm vào
-  2. Validation không có (always) → mandatory check bị skip nếu no changes
-  3. Projection BDEF thiếu "use action Prepare" → Prepare không được exposed
-  4. Trigger sai (field name, missing create) → xem validation-trigger-guide.md
+Root causes (in order of checking):
+  1. The validation is not in Prepare → add it
+  2. The validation is not marked (always) → mandatory check is skipped if there are no changes
+  3. Projection BDEF is missing "use action Prepare" → Prepare is not exposed
+  4. Wrong trigger (field name, missing create) → see validation-trigger-guide.md
 ```
 
 ### SE16 / Draft Table Monitoring
 
 ```abap
-" Check draft entries trong system:
+" Check draft entries in the system:
 " SE16 → table name = BDEF draft table name (e.g. ZTRAVEL_D)
-" Columns quan trọng:
-"   INPROCESSBYUSER     → user giữ lock
+" Important columns:
+"   INPROCESSBYUSER     → user holding the lock
 "   ENQUEUESTARTTIMESTAMP → lock start time
-"   HASDRAFTENTITY      → 'X' = active record có draft, ' ' = new entity
+"   HASDRAFTENTITY      → 'X' = active record has a draft, ' ' = new entity
 "   DRAFTENTITYOPERATIONCODE → 'C' = new draft (no active), 'U' = edit draft
 ```
 
@@ -848,13 +844,13 @@ Root causes (theo thứ tự check):
 
 ## 16. Anti-Patterns
 
-### ❌ AP-DFT-01: Thiếu `total etag` trong draft-enabled BO
+### ❌ AP-DFT-01: Missing `total etag` in a draft-enabled BO
 
 ```abap
 " ❌ WRONG — compile/activation error
 define behavior for Z_I_Travel alias Travel
   draft table ztravel_d
-  lock master                     " ← thiếu total etag → ERROR
+  lock master                     " ← missing total etag → ERROR
 {
   draft action Edit; ...
 }
@@ -862,7 +858,7 @@ define behavior for Z_I_Travel alias Travel
 " ✅ CORRECT
 define behavior for Z_I_Travel alias Travel
   draft table ztravel_d
-  lock master total etag LastChangedAt   " ← bắt buộc
+  lock master total etag LastChangedAt   " ← required
 {
   ...
 }
@@ -870,10 +866,10 @@ define behavior for Z_I_Travel alias Travel
 
 ---
 
-### ❌ AP-DFT-02: Child entity không có draft table
+### ❌ AP-DFT-02: Child entity has no draft table
 
 ```abap
-" ❌ WRONG — child thiếu draft table → runtime error khi Edit
+" ❌ WRONG — child is missing a draft table → runtime error on Edit
 define behavior for Z_I_Booking alias Booking
   persistent table zbooking
   " draft table zbooking_d ← MISSING
@@ -885,7 +881,7 @@ define behavior for Z_I_Booking alias Booking
 " ✅ CORRECT
 define behavior for Z_I_Booking alias Booking
   persistent table zbooking
-  draft table zbooking_d      " ← bắt buộc
+  draft table zbooking_d      " ← required
   lock dependent by _Travel
 {
   ...
@@ -894,41 +890,41 @@ define behavior for Z_I_Booking alias Booking
 
 ---
 
-### ❌ AP-DFT-03: Child association thiếu `with draft`
+### ❌ AP-DFT-03: Child association is missing `with draft`
 
 ```abap
-" ❌ WRONG — child không draft-enabled từ parent
+" ❌ WRONG — child is not draft-enabled from parent
 define behavior for Z_I_Travel alias Travel ... {
-  association _Booking { create; }     " ← thiếu "with draft"
+  association _Booking { create; }     " ← missing "with draft"
   draft action Edit; ...
 }
 
 " ✅ CORRECT
 define behavior for Z_I_Travel alias Travel ... {
-  association _Booking { create; with draft; }   " ← bắt buộc
+  association _Booking { create; with draft; }   " ← required
   draft action Edit; ...
 }
 ```
 
 ---
 
-### ❌ AP-DFT-04: Projection thiếu `use draft` hoặc `use action Prepare`
+### ❌ AP-DFT-04: Projection is missing `use draft` or `use action Prepare`
 
 ```abap
 " ❌ WRONG
 projection; strict ( 2 );
-" use draft;  ← MISSING → draft không hoạt động từ UI
+" use draft;  ← MISSING → draft does not work from the UI
 
 define behavior for Z_C_Travel alias Travel {
   use create; use update; use delete;
   use action Edit; use action Activate;
   use action Discard; use action Resume;
-  " use action Prepare; ← MISSING → validation không hiển thị lỗi khi Save
+  " use action Prepare; ← MISSING → validations do not show errors on Save
 }
 
 " ✅ CORRECT
 projection; strict ( 2 );
-use draft;   " ← bắt buộc
+use draft;   " ← required
 
 define behavior for Z_C_Travel alias Travel {
   use create; use update; use delete;
@@ -936,51 +932,51 @@ define behavior for Z_C_Travel alias Travel {
   use action Activate;
   use action Discard;
   use action Resume;
-  use action Prepare;   " ← bắt buộc để expose validations
+  use action Prepare;   " ← required to expose validations
 }
 ```
 
 ---
 
-### ❌ AP-DFT-05: Late numbering với draft
+### ❌ AP-DFT-05: Late numbering with draft without DRAFTUUID key
 
 ```abap
-" ❌ WRONG — late numbering không compatible với draft
+" ❌ WRONG — late numbering with draft, but the draft table has no DRAFTUUID key field
 managed with draft;
-late numbering   " ← không compile hoặc runtime error
+late numbering   " ← needs DRAFTUUID as additional key in the draft table
 
-" ✅ CORRECT — dùng managed numbering hoặc early numbering
+" ✅ CORRECT — use managed numbering or early numbering
 managed with draft;
 field ( numbering : managed, readonly ) TravelId;   " ← managed numbering: OK
 ```
 
 ---
 
-### ❌ AP-DFT-06: Validation mandatory không có `(always)` trong Prepare
+### ❌ AP-DFT-06: Mandatory validation does not have `(always)` in Prepare
 
 ```abap
-" ❌ WRONG — mandatory check bị bỏ qua khi user không thay đổi gì
+" ❌ WRONG — mandatory check is skipped when the user changes nothing
 draft determine action Prepare {
-  validation validateMandatory;   " ← bị skip nếu no changes!
+  validation validateMandatory;   " ← skipped if no changes!
 }
 
 " ✅ CORRECT
 draft determine action Prepare {
-  validation ( always ) validateMandatory;   " ← luôn check
+  validation ( always ) validateMandatory;   " ← always checked
 }
 ```
 
 ---
 
-### ❌ AP-DFT-07: Direct create child instance qua EML (không qua association)
+### ❌ AP-DFT-07: Direct create child instance via EML (not via association)
 
 ```abap
-" ❌ WRONG — compile OK nhưng runtime DUMP trong draft-enabled BO
+" ❌ WRONG — compiles OK but runtime DUMP in draft-enabled BO
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Booking CREATE FIELDS ( ... )   " ← direct create child = DUMP
   WITH VALUE #( ... ).
 
-" ✅ CORRECT — create qua parent association
+" ✅ CORRECT — create via parent association
 MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
   ENTITY Travel CREATE BY \_Booking
   WITH VALUE #(
@@ -994,31 +990,31 @@ MODIFY ENTITIES OF z_i_travel IN LOCAL MODE
 
 ```
 BDEF INTERFACE:
-[ ] "with draft;" trong BDEF header
-[ ] "draft table <name>" khai báo cho ROOT entity
-[ ] "draft table <name>" khai báo cho MỌI child entity trong composition
-[ ] "lock master total etag <field>" — total etag field bắt buộc
-[ ] Tất cả 4 draft actions khai báo: Edit, Activate, Discard, Resume
-[ ] "draft determine action Prepare" khai báo với validations/determinations
-[ ] Mandatory validations dùng "(always)" trong Prepare
-[ ] Child entity validations dùng "Alias~method" syntax trong Prepare
-[ ] Child associations có "with draft;" keyword
+[ ] "with draft;" in BDEF header
+[ ] "draft table <name>" declared for ROOT entity
+[ ] "draft table <name>" declared for EVERY child entity in the composition
+[ ] "lock master total etag <field>" — total etag field is required
+[ ] All 4 draft actions declared: Edit, Activate, Discard, Resume
+[ ] "draft determine action Prepare" declared with validations/determinations
+[ ] Mandatory validations use "(always)" in Prepare
+[ ] Child entity validations use "Alias~method" syntax in Prepare
+[ ] Child associations have the "with draft;" keyword
 
 DRAFT TABLE:
 [ ] Draft table fields = active table fields (exact match)
-[ ] Draft table có "include SYCH_BDL_DRAFT_ADMIN_INC"
-[ ] Field names dùng CDS alias names (không dùng DB column names)
-[ ] Quick Fix trong ADT để generate draft table (recommended)
+[ ] Draft table has "include SYCH_BDL_DRAFT_ADMIN_INC"
+[ ] Field names use CDS alias names (not DB column names)
+[ ] Quick Fix in ADT to generate draft table (recommended)
 
 PROJECTION BDEF:
-[ ] "use draft;" trong projection header
-[ ] "use etag" trong entity definition
-[ ] Tất cả 4 draft actions được expose: use action Edit/Activate/Discard/Resume
-[ ] "use action Prepare;" được expose
+[ ] "use draft;" in projection header
+[ ] "use etag" in entity definition
+[ ] All 4 draft actions exposed: use action Edit/Activate/Discard/Resume
+[ ] "use action Prepare;" exposed
 
 NUMBERING:
-[ ] Không dùng late numbering với draft BO
-[ ] Dùng managed numbering hoặc early numbering
+[ ] Late numbering + draft: the draft table needs the DRAFTUUID key field
+[ ] Use managed numbering or early numbering
 
 TESTING:
 [ ] Test Edit → modify → Save → verify active record updated
@@ -1032,7 +1028,7 @@ TESTING:
 
 ## 18. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
 | SAP Help — with draft | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abenbdl_with_draft.htm | Syntax, rules, limitations |
 | SAP Help — draft action | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abenbdl_draft_action.htm | Edit/Activate/Discard/Resume detail |

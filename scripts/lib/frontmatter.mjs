@@ -81,6 +81,13 @@ export function parseFrontmatter(raw) {
     } else if (value === 'true' || value === 'false') {
       out[key] = value === 'true';
     } else {
+      // Real YAML rejects ": " inside an unquoted scalar; Claude Code then drops every
+      // field but the name (including an agent's tools allowlist). Fail here instead.
+      if (!/^["']/.test(value) && /:\s/.test(value)) {
+        throw new Error(
+          `frontmatter line ${i + 1}: unquoted value of "${key}" contains ": " — quote it`,
+        );
+      }
       out[key] = unquote(value);
     }
   }

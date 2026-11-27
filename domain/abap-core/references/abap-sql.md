@@ -1,45 +1,45 @@
 # ABAP Core — ABAP SQL (Open SQL)
 
-> **Đọc file này khi:** user hỏi về SELECT statement, FOR ALL ENTRIES, JOIN, CTE (WITH...AS),
-> UNION, GROUP BY, HAVING, OFFSET/FETCH NEXT (pagination), SQL expressions (CASE/COALESCE/CAST),
-> database cursor, buffering, AMDP, N+1 query problem, performance của DB access,
-> hoặc bất kỳ câu hỏi nào liên quan đến đọc/ghi dữ liệu từ database trong ABAP.
+> **Read this file when:** the user asks about the SELECT statement, FOR ALL ENTRIES, JOIN, CTE (WITH...AS),
+> UNION, GROUP BY, HAVING, UP TO n ROWS OFFSET (pagination), SQL expressions (CASE/COALESCE/CAST),
+> database cursor, buffering, AMDP, the N+1 query problem, DB access performance,
+> or any question about reading/writing data from the database in ABAP.
 
 > **Version notes:**
-> - **ABAP 7.40+**: `@host_variable`, `INTO @DATA(...)`, inline declarations trong SELECT
-> - **ABAP 7.50+**: `UNION`, `UNION ALL`, `UNION DISTINCT`, host expressions `@( expr )`
-> - **ABAP 7.51+**: CTE (`WITH +name AS (...)`), cross join, window functions (limited)
-> - **ABAP 7.53+**: Renamed "Open SQL" → "ABAP SQL" officially; `FROM ... FIELDS ...` syntax
-> - **ABAP Cloud**: `@` escape mandatory, `SELECT *` → ATC warning, direct DB write ngoài RAP = forbidden
+> - **ABAP 7.40+**: `@host_variable`, `INTO @DATA(...)`, inline declarations in SELECT
+> - **ABAP 7.50+**: `UNION`, `UNION ALL`, `UNION DISTINCT`, host expressions `@( expr )`, `FROM ... FIELDS ...` syntax
+> - **ABAP 7.51+**: CTE (`WITH +name AS (...)`), cross join, `OFFSET` in SELECT (window expressions `OVER`: 7.54+)
+> - **ABAP 7.53+**: Renamed "Open SQL" → "ABAP SQL" officially
+> - **ABAP Cloud**: `@` escape mandatory, `SELECT *` → ATC warning, direct DB write outside RAP = forbidden
 
 ---
 
 ## Table of Contents
 
-1. [SELECT Cơ Bản — Đúng và Sai](#1-select-cơ-bản--đúng-và-sai)
+1. [SELECT Basics — Right and Wrong](#1-select-basics--right-and-wrong)
 2. [JOIN Patterns](#2-join-patterns)
 3. [FOR ALL ENTRIES (FAE)](#3-for-all-entries-fae)
 4. [Common Table Expressions — WITH...AS](#4-common-table-expressions--withas)
-5. [UNION và UNION ALL](#5-union-và-union-all)
+5. [UNION and UNION ALL](#5-union-and-union-all)
 6. [GROUP BY, HAVING, Aggregate Functions](#6-group-by-having-aggregate-functions)
 7. [SQL Expressions — CASE, COALESCE, CAST](#7-sql-expressions--case-coalesce-cast)
-8. [Pagination — OFFSET / FETCH NEXT](#8-pagination--offset--fetch-next)
+8. [Pagination — UP TO / OFFSET](#8-pagination--up-to--offset)
 9. [Database Cursor — OPEN CURSOR / FETCH](#9-database-cursor--open-cursor--fetch)
 10. [Subqueries](#10-subqueries)
 11. [Table Buffering](#11-table-buffering)
-12. [AMDP — Khi Nào Dùng](#12-amdp--khi-nào-dùng)
+12. [AMDP — When to Use](#12-amdp--when-to-use)
 13. [Performance Decision Tree](#13-performance-decision-tree)
 14. [Anti-Patterns](#14-anti-patterns)
 15. [Sources](#15-sources)
 
 ---
 
-## 1. SELECT Cơ Bản — Đúng và Sai
+## 1. SELECT Basics — Right and Wrong
 
-### Chỉ SELECT field cần thiết — không bao giờ `SELECT *`
+### Select only the fields you need — never `SELECT *`
 
 ```abap
-" ✅ SELECT field cụ thể
+" ✅ SELECT specific fields
 SELECT travel_id,
        agency_id,
        begin_date,
@@ -52,7 +52,7 @@ SELECT travel_id,
   ORDER BY begin_date
   INTO TABLE @DATA(lt_travels).
 
-" ✅ SELECT SINGLE — đọc 1 row theo full key
+" ✅ SELECT SINGLE — read 1 row by full key
 SELECT SINGLE travel_id, agency_id, status
   FROM ztravel
   WHERE travel_id = @lv_travel_id
@@ -61,73 +61,73 @@ IF sy-subrc <> 0.
   RAISE EXCEPTION TYPE zcx_not_found.
 ENDIF.
 
-" ❌ SELECT * — load tất cả fields dù không dùng
+" ❌ SELECT * — loads all fields even if unused
 SELECT * FROM ztravel
   WHERE status = @lv_status
   INTO TABLE @DATA(lt_travels).
-" → tốn network bandwidth, memory, HANA processing
+" → wastes network bandwidth, memory, HANA processing
 
-" ❌ Classic syntax không có @ escape (ECC legacy, nhưng sẽ bị ATC warning trong Cloud)
+" ❌ Classic syntax without @ escape (ECC legacy, but triggers an ATC warning in Cloud)
 SELECT travel_id agency_id
   FROM ztravel
-  WHERE status = lv_status     " ← thiếu @ prefix
+  WHERE status = lv_status     " ← missing @ prefix
   INTO TABLE lt_travels.
 ```
 
 ### INTO TABLE vs APPENDING TABLE
 
 ```abap
-" ✅ INTO TABLE — reset target table trước khi đổ data (thường dùng)
+" ✅ INTO TABLE — resets the target table before filling it (most common)
 SELECT travel_id, status
   FROM ztravel
   WHERE agency_id = @lv_agency
   INTO TABLE @DATA(lt_travels).
 
-" ✅ APPENDING TABLE — giữ data cũ, append thêm (dùng trong LOOP với pagination)
+" ✅ APPENDING TABLE — keeps existing data, appends more (use in LOOP with pagination)
 DATA lt_all_travels TYPE TABLE OF zs_travel.
 DATA(lv_offset) = 0.
 DO.
   SELECT travel_id, status
     FROM ztravel
     ORDER BY travel_id
-    OFFSET @lv_offset ROWS
-    FETCH NEXT 1000 ROWS ONLY
-    APPENDING TABLE @lt_all_travels.   " ← APPENDING, không phải INTO
+    APPENDING TABLE @lt_all_travels
+    UP TO 1000 ROWS
+    OFFSET @lv_offset.   " ← APPENDING, not INTO
   IF sy-subrc <> 0 OR lines( lt_all_travels ) = 0. EXIT. ENDIF.
   lv_offset += 1000.
 ENDDO.
 
-" ✅ INTO CORRESPONDING FIELDS OF TABLE — khi SELECT field name ≠ structure field name
+" ✅ INTO CORRESPONDING FIELDS OF TABLE — when SELECT field names ≠ structure field names
 SELECT travel_id AS id, agency_id AS agency
   FROM ztravel
   INTO CORRESPONDING FIELDS OF TABLE lt_mapped.
 ```
 
-### Host variables và expressions
+### Host variables and expressions
 
 ```abap
 " ✅ Host variable — @variable
 DATA lv_status TYPE /dmo/overall_status VALUE 'O'.
 SELECT travel_id FROM ztravel WHERE status = @lv_status INTO TABLE @DATA(lt).
 
-" ✅ Host expression — @( expr ) (từ 7.50+)
+" ✅ Host expression — @( expr ) (from 7.50+)
 SELECT travel_id FROM ztravel
   WHERE begin_date >= @( sy-datum - 30 )    " 30 days ago
   INTO TABLE @DATA(lt).
 
-" ✅ Inline host table (join với internal table — FDA feature, HANA only)
-" Không dùng cho production ABAP Cloud vì phụ thuộc HANA FDA setting
-" Dùng FOR ALL ENTRIES thay thế (xem section 3)
+" ✅ Inline host table (join with an internal table — FDA feature, HANA only)
+" Not for production ABAP Cloud because it depends on the HANA FDA setting
+" Use FOR ALL ENTRIES instead (see section 3)
 ```
 
 ---
 
 ## 2. JOIN Patterns
 
-JOIN xử lý hoàn toàn trên database → ít roundtrip nhất → **preferred khi có thể**.
+JOIN is processed entirely on the database → fewest roundtrips → **preferred when possible**.
 
 ```abap
-" ✅ INNER JOIN — chỉ lấy rows có match ở cả 2 bảng
+" ✅ INNER JOIN — only rows that match in both tables
 SELECT t~travel_id,
        t~agency_id,
        t~begin_date,
@@ -141,10 +141,10 @@ SELECT t~travel_id,
   ORDER BY t~begin_date
   INTO TABLE @DATA(lt_result).
 
-" ✅ LEFT OUTER JOIN — giữ tất cả rows bên trái dù không có match
+" ✅ LEFT OUTER JOIN — keeps all left rows even without a match
 SELECT t~travel_id,
        t~status,
-       b~booking_id,          " NULL nếu không có booking
+       b~booking_id,          " NULL if there is no booking
        b~flight_date
   FROM ztravel AS t
   LEFT OUTER JOIN zbooking AS b ON  b~travel_id = t~travel_id
@@ -152,7 +152,7 @@ SELECT t~travel_id,
   WHERE t~agency_id = @lv_agency
   INTO TABLE @DATA(lt_with_bookings).
 
-" ✅ JOIN nhiều bảng
+" ✅ JOIN across multiple tables
 SELECT t~travel_id,
        t~begin_date,
        c~customer_name,
@@ -167,36 +167,36 @@ SELECT t~travel_id,
   INTO TABLE @DATA(lt_summary).
 ```
 
-### JOIN vs FOR ALL ENTRIES — khi nào dùng cái nào?
+### JOIN vs FOR ALL ENTRIES — when to use which?
 
 ```
 JOIN:
-  ✅ Khi cả 2 tables đều là DB tables/CDS views
-  ✅ Khi cần aggregate (COUNT, SUM) từ nhiều tables
-  ✅ Khi result set nhỏ đến trung bình
+  ✅ When both tables are DB tables/CDS views
+  ✅ When you need aggregates (COUNT, SUM) across several tables
+  ✅ When the result set is small to medium
   ✅ ABAP Cloud preferred (1 roundtrip, HANA optimized)
-  ⚠️ Không dùng được khi "driving table" là internal table từ ABAP logic
+  ⚠️ Not usable when the "driving table" is an internal table from ABAP logic
 
 FOR ALL ENTRIES:
-  ✅ Khi driving data đã có trong internal table (từ ABAP logic)
-  ✅ Khi cần mix ABAP-computed keys với DB lookup
-  ⚠️ Yêu cầu IS NOT INITIAL check bắt buộc
-  ⚠️ FAE tự deduplicate driving table keys → careful với duplicates
-  ❌ Trên HANA với FDA disabled → fallback sang nhiều IN queries → chậm
+  ✅ When the driving data is already in an internal table (from ABAP logic)
+  ✅ When you need to mix ABAP-computed keys with a DB lookup
+  ⚠️ The IS NOT INITIAL check is mandatory
+  ⚠️ FAE deduplicates the driving table keys automatically → careful with duplicates
+  ❌ On HANA with FDA disabled → falls back to multiple IN queries → slow
 ```
 
 ---
 
 ## 3. FOR ALL ENTRIES (FAE)
 
-### Pattern chuẩn — IS NOT INITIAL bắt buộc
+### Standard pattern — IS NOT INITIAL is mandatory
 
 ```abap
-" ✅ Chuẩn — kiểm tra IS NOT INITIAL trước FAE
-" Step 1: Lấy driving keys từ ABAP logic / EML / FM result
+" ✅ Standard — check IS NOT INITIAL before FAE
+" Step 1: Get driving keys from ABAP logic / EML / FM result
 DATA(lt_travel_keys) = get_relevant_travel_ids( ).  " returns SORTED TABLE
 
-" Step 2: Guard — IS NOT INITIAL bắt buộc!
+" Step 2: Guard — IS NOT INITIAL is mandatory!
 IF lt_travel_keys IS NOT INITIAL.
   SELECT travel_id, agency_id, status, total_price
     FROM ztravel
@@ -205,45 +205,45 @@ IF lt_travel_keys IS NOT INITIAL.
     INTO TABLE @DATA(lt_travels).
 ENDIF.
 
-" ❌ FAE không có IS NOT INITIAL check → FULL TABLE SCAN!
-" Nếu lt_travel_keys INITIAL (empty) → WHERE clause bị bỏ qua hoàn toàn
-" → SELECT TẤT CẢ rows trong table → có thể gây timeout hoặc memory overflow
+" ❌ FAE without an IS NOT INITIAL check → FULL TABLE SCAN!
+" If lt_travel_keys is INITIAL (empty) → the WHERE clause is ignored entirely
+" → SELECTs ALL rows in the table → may cause timeout or memory overflow
 SELECT travel_id, status FROM ztravel
-  FOR ALL ENTRIES IN @lt_travel_keys        " ← DANGEROUS nếu lt_travel_keys rỗng
+  FOR ALL ENTRIES IN @lt_travel_keys        " ← DANGEROUS if lt_travel_keys is empty
   WHERE travel_id = @lt_travel_keys-travel_id
   INTO TABLE @DATA(lt_travels).
 ```
 
-### FAE và duplicate handling
+### FAE and duplicate handling
 
 ```abap
-" ⚠️ FAE tự deduplicate keys trong driving table
-" Nếu lt_keys có duplicate travel_id → FAE chỉ query 1 lần
-" Nhưng result table sẽ chỉ có 1 row per travel_id (không nhân lên theo duplicates)
+" ⚠️ FAE deduplicates keys in the driving table automatically
+" If lt_keys has duplicate travel_id → FAE queries only once
+" But the result table has only 1 row per travel_id (not multiplied by duplicates)
 
 DATA lt_keys TYPE TABLE OF zs_travel_key.
 APPEND VALUE #( travel_id = '000001' ) TO lt_keys.
 APPEND VALUE #( travel_id = '000001' ) TO lt_keys.  " duplicate
 APPEND VALUE #( travel_id = '000002' ) TO lt_keys.
 
-" FAE sẽ query với effective keys: '000001', '000002' (dedup tự động)
+" FAE will query with effective keys: '000001', '000002' (automatic dedup)
 IF lt_keys IS NOT INITIAL.
   SELECT travel_id, status FROM ztravel
     FOR ALL ENTRIES IN @lt_keys
     WHERE travel_id = @lt_keys-travel_id
     INTO TABLE @DATA(lt_result).
 ENDIF.
-" lt_result: 2 rows (travel_id 000001 và 000002), không phải 3
+" lt_result: 2 rows (travel_id 000001 and 000002), not 3
 
-" ✅ Nếu cần deduplicate driving table trước (để match count):
+" ✅ If you need to deduplicate the driving table first (to match counts):
 SORT lt_keys BY travel_id.
 DELETE ADJACENT DUPLICATES FROM lt_keys COMPARING travel_id.
 ```
 
-### FAE với nhiều key fields
+### FAE with multiple key fields
 
 ```abap
-" ✅ FAE với composite key — tất cả key fields phải map
+" ✅ FAE with composite key — all key fields must be mapped
 TYPES: BEGIN OF ty_booking_key,
          travel_id  TYPE /dmo/travel_id,
          booking_id TYPE /dmo/booking_id,
@@ -255,7 +255,7 @@ IF lt_booking_keys IS NOT INITIAL.
     FROM zbooking
     FOR ALL ENTRIES IN @lt_booking_keys
     WHERE travel_id  = @lt_booking_keys-travel_id
-      AND booking_id = @lt_booking_keys-booking_id  " cả 2 key fields
+      AND booking_id = @lt_booking_keys-booking_id  " both key fields
     INTO TABLE @DATA(lt_bookings).
 ENDIF.
 ```
@@ -266,10 +266,10 @@ ENDIF.
 
 **Available from: ABAP 7.51**
 
-CTE cho phép định nghĩa "virtual tables" tạm thời trong query → tránh nested subquery phức tạp.
+CTE lets you define temporary "virtual tables" inside a query → avoids complex nested subqueries.
 
 ```abap
-" ✅ CTE cơ bản — đặt tên CTE phải bắt đầu bằng +
+" ✅ Basic CTE — CTE names must start with +
 WITH
   +open_travels AS (
     SELECT travel_id,
@@ -299,7 +299,7 @@ SELECT ot~travel_id,
   ORDER BY ot~begin_date
   INTO TABLE @DATA(lt_result).
 
-" ✅ CTE với UNION bên trong
+" ✅ CTE with UNION inside
 WITH
   +all_locations AS (
     SELECT city_from AS city, country_from AS country FROM zflight
@@ -311,7 +311,7 @@ SELECT city, country
   ORDER BY country, city
   INTO TABLE @DATA(lt_cities).
 
-" ✅ CTE với column renaming — ( name1, name2, ... )
+" ✅ CTE with column renaming — ( name1, name2, ... )
 WITH
   +travel_summary( tid, cnt, total ) AS (
     SELECT travel_id,
@@ -325,7 +325,7 @@ SELECT tid, cnt, total
   WHERE cnt > 1
   INTO TABLE @DATA(lt_multi).
 
-" ✅ CTE với loop (SELECT loop → dùng ENDWITH)
+" ✅ CTE with loop (SELECT loop → use ENDWITH)
 WITH
   +open_travels AS (
     SELECT travel_id, agency_id FROM ztravel WHERE status = 'O'
@@ -337,50 +337,50 @@ SELECT travel_id, agency_id
 ENDWITH.
 ```
 
-> **Khi nào dùng CTE thay vì JOIN?**
-> - Query phức tạp cần reference cùng 1 subquery nhiều lần → CTE tránh duplicate
-> - Phân tích data theo nhiều giai đoạn (aggregation → filter → join) → CTE rõ hơn nested query
-> - UNION bên trong subquery → CTE là cách clean nhất trong ABAP SQL
+> **When to use a CTE instead of a JOIN?**
+> - Complex queries that reference the same subquery several times → a CTE avoids duplication
+> - Multi-stage data analysis (aggregation → filter → join) → a CTE is clearer than nested queries
+> - UNION inside a subquery → a CTE is the cleanest way in ABAP SQL
 
 ---
 
-## 5. UNION và UNION ALL
+## 5. UNION and UNION ALL
 
 **Available from: ABAP 7.50**
 
 ```abap
-" ✅ UNION DISTINCT — loại bỏ duplicate rows (default khi dùng UNION không có keyword)
+" ✅ UNION DISTINCT — removes duplicate rows (default when UNION is used without a keyword)
 SELECT travel_id, agency_id, 'TRAVEL'  AS record_type FROM ztravel  WHERE status = 'O'
 UNION DISTINCT
 SELECT travel_id, agency_id, 'ARCHIVE' AS record_type FROM ztravel_archive WHERE year = '2024'
 ORDER BY travel_id
 INTO TABLE @DATA(lt_combined).
 
-" ✅ UNION ALL — giữ tất cả rows kể cả duplicate (nhanh hơn DISTINCT vì không sort/dedup)
+" ✅ UNION ALL — keeps all rows including duplicates (faster than DISTINCT because no sort/dedup)
 SELECT travel_id FROM ztravel   WHERE status = 'O'
 UNION ALL
 SELECT travel_id FROM ztravel_2 WHERE status = 'O'
 INTO TABLE @DATA(lt_all).
 
-" ✅ UNION trong CTE (xem Section 4)
+" ✅ UNION in a CTE (see Section 4)
 
-" ⚠️ Constraints quan trọng:
-" - Số columns và data types phải match giữa các SELECT
-" - Column names lấy từ SELECT đầu tiên (bên trái)
-" - CAST dùng để đồng nhất types khi cần
-" - OFFSET/UP TO không dùng được cùng UNION trực tiếp → wrap trong CTE
+" ⚠️ Important constraints:
+" - The number of columns and data types must match across SELECTs
+" - Column names come from the first (left) SELECT
+" - Use CAST to unify types when needed
+" - OFFSET/UP TO cannot be used directly with UNION → wrap in a CTE
 
 " ✅ UNION + ORDER BY
 SELECT carrid, connid, cityfrom, cityto FROM spfli WHERE carrid = 'LH'
 UNION ALL
 SELECT carrid, connid, cityfrom, cityto FROM spfli WHERE carrid = 'AA'
-ORDER BY carrid, connid   " ORDER BY chỉ ở câu SELECT cuối cùng
+ORDER BY carrid, connid   " ORDER BY only on the last SELECT
 INTO TABLE @DATA(lt_flights).
 
-" ✅ CAST để sync types khi cần
+" ✅ CAST to sync types when needed
 SELECT FROM scarr
   FIELDS carrname,
-         CAST( '-' AS CHAR( 4 ) ) AS connid   " scarr không có connid → fake column
+         CAST( '-' AS CHAR( 4 ) ) AS connid   " scarr has no connid → fake column
 WHERE carrid = 'LH'
 UNION ALL
 SELECT FROM spfli
@@ -395,7 +395,7 @@ INTO TABLE @DATA(lt_union_result).
 ## 6. GROUP BY, HAVING, Aggregate Functions
 
 ```abap
-" ✅ GROUP BY với aggregate functions
+" ✅ GROUP BY with aggregate functions
 SELECT agency_id,
        COUNT( * )            AS travel_count,
        SUM( total_price )    AS revenue,
@@ -408,13 +408,13 @@ SELECT agency_id,
   ORDER BY revenue DESCENDING
   INTO TABLE @DATA(lt_by_agency).
 
-" ✅ HAVING — filter trên aggregate result (không thể dùng WHERE cho aggregate)
+" ✅ HAVING — filter on aggregate result (WHERE cannot be used for aggregates)
 SELECT agency_id,
        COUNT( * )         AS travel_count,
        SUM( total_price ) AS revenue
   FROM ztravel
   GROUP BY agency_id
-  HAVING COUNT( * ) > 5             " chỉ agencies có > 5 travels
+  HAVING COUNT( * ) > 5             " only agencies with > 5 travels
      AND SUM( total_price ) > 10000 " VÀ revenue > 10000
   INTO TABLE @DATA(lt_active_agencies).
 
@@ -430,7 +430,7 @@ SELECT t~agency_id,
   ORDER BY travel_count DESCENDING
   INTO TABLE @DATA(lt_agency_stats).
 
-" ⚠️ Aggregate functions có thể dùng:
+" ⚠️ Available aggregate functions:
 "   COUNT( * ), COUNT( DISTINCT field )
 "   SUM( field ), AVG( field ), MAX( field ), MIN( field )
 "   STRING_AGG ( field, separator ) — HANA specific, 7.54+
@@ -440,10 +440,10 @@ SELECT t~agency_id,
 
 ## 7. SQL Expressions — CASE, COALESCE, CAST
 
-Pushdown logic xuống HANA layer — tránh post-processing trong ABAP.
+Push logic down to the HANA layer — avoids post-processing in ABAP.
 
 ```abap
-" ✅ CASE WHEN — conditional trong SELECT
+" ✅ CASE WHEN — conditional in SELECT
 SELECT travel_id,
        total_price,
        CASE status
@@ -467,7 +467,7 @@ SELECT travel_id,
   FROM ztravel
   INTO TABLE @DATA(lt).
 
-" ✅ CAST — explicit type conversion trong SQL
+" ✅ CAST — explicit type conversion in SQL
 SELECT travel_id,
        CAST( total_price AS CHAR( 15 ) )  AS price_text,
        CAST( begin_date  AS CHAR( 8 ) )   AS date_char,
@@ -475,7 +475,7 @@ SELECT travel_id,
   FROM ztravel
   INTO TABLE @DATA(lt_cast).
 
-" ✅ Arithmetic expressions trong SELECT
+" ✅ Arithmetic expressions in SELECT
 SELECT travel_id,
        base_price,
        surcharge_pct,
@@ -498,13 +498,13 @@ SELECT travel_id,
 
 ---
 
-## 8. Pagination — OFFSET / FETCH NEXT
+## 8. Pagination — UP TO / OFFSET
 
-**Available from: ABAP 7.54** (OFFSET với FETCH); `UP TO n ROWS` từ trước đó
+**Available from: ABAP 7.51** (OFFSET); `UP TO n ROWS` is older
 
 ```abap
-" ✅ OFFSET + FETCH NEXT — proper pagination (từ 7.54)
-" ORDER BY bắt buộc khi dùng OFFSET
+" ✅ UP TO + OFFSET — proper pagination (from 7.51)
+" ORDER BY is mandatory when using OFFSET
 METHODS get_travels_page
   IMPORTING page_number   TYPE i
             page_size     TYPE i DEFAULT 50
@@ -517,34 +517,34 @@ METHOD get_travels_page.
     FROM ztravel
     WHERE status <> 'X'
     ORDER BY begin_date DESCENDING, travel_id
-    OFFSET @lv_offset ROWS
-    FETCH NEXT @page_size ROWS ONLY
-    INTO TABLE @result.
+    INTO TABLE @result
+    UP TO @page_size ROWS
+    OFFSET @lv_offset.
 ENDMETHOD.
 
-" ✅ UP TO n ROWS — simpler, từ lâu đời hơn (không cần ORDER BY ở versions cũ)
+" ✅ UP TO n ROWS — simpler, older (ORDER BY not needed in old versions)
 SELECT travel_id, begin_date
   FROM ztravel
   WHERE status = 'O'
   ORDER BY begin_date
-  UP TO 100 ROWS          " lấy tối đa 100 rows đầu
+  UP TO 100 ROWS          " take at most the first 100 rows
   INTO TABLE @DATA(lt_top100).
 
-" ⚠️ Constraints của OFFSET:
-" - Phải có ORDER BY trước OFFSET
-" - Không dùng được với UNION trực tiếp
-" - Không dùng được với FOR ALL ENTRIES
-" - Không dùng được với SINGLE
+" ⚠️ OFFSET constraints:
+" - ORDER BY must come before OFFSET
+" - Cannot be used directly with UNION
+" - Cannot be used with FOR ALL ENTRIES
+" - Cannot be used with SINGLE
 ```
 
 ---
 
 ## 9. Database Cursor — OPEN CURSOR / FETCH
 
-Dùng khi cần xử lý kết quả **theo từng batch** để tránh load toàn bộ vào memory.
+Use when you need to process results **batch by batch** to avoid loading everything into memory.
 
 ```abap
-" ✅ Database cursor pattern — xử lý large result set theo packages
+" ✅ Database cursor pattern — process a large result set in packages
 DATA: db_cursor TYPE cursor,
       lt_batch  TYPE TABLE OF zs_travel.
 
@@ -557,7 +557,7 @@ OPEN CURSOR @db_cursor FOR
 DO.
   FETCH NEXT CURSOR @db_cursor
     INTO TABLE @lt_batch
-    PACKAGE SIZE 500.     " đọc 500 rows mỗi lần
+    PACKAGE SIZE 500.     " read 500 rows at a time
 
   IF sy-subrc <> 0.
     EXIT.   " no more data
@@ -570,11 +570,11 @@ ENDDO.
 
 CLOSE CURSOR @db_cursor.
 
-" ⚠️ Lưu ý:
-" - Max 17 cursors open đồng thời trong 1 program
-" - DB COMMIT hoặc ROLLBACK tự đóng cursor!
-" - Trong ABAP Cloud (RAP): COMMIT ENTITIES thay COMMIT WORK → cursor bị close
-" - Dùng cursor khi: > 100.000 rows, hoặc processing từng batch cần DB roundtrip tránh memory
+" ⚠️ Notes:
+" - Max 17 cursors open at the same time in one program
+" - DB COMMIT or ROLLBACK closes the cursor automatically!
+" - In ABAP Cloud (RAP): COMMIT ENTITIES instead of COMMIT WORK → cursor is closed
+" - Use a cursor when: > 100.000 rows, or batch processing needs DB roundtrips to avoid memory pressure
 ```
 
 ---
@@ -582,7 +582,7 @@ CLOSE CURSOR @db_cursor.
 ## 10. Subqueries
 
 ```abap
-" ✅ Subquery trong WHERE — IN operator
+" ✅ Subquery in WHERE — IN operator
 SELECT travel_id, agency_id
   FROM ztravel
   WHERE agency_id IN (
@@ -590,7 +590,7 @@ SELECT travel_id, agency_id
   )
   INTO TABLE @DATA(lt_german).
 
-" ✅ Subquery EXISTS — check existence (không fetch data)
+" ✅ Subquery EXISTS — check existence (does not fetch data)
 SELECT travel_id, total_price
   FROM ztravel AS t
   WHERE EXISTS (
@@ -600,7 +600,7 @@ SELECT travel_id, total_price
   )
   INTO TABLE @DATA(lt_with_bookings).
 
-" ✅ Subquery trong HAVING
+" ✅ Subquery in HAVING
 SELECT agency_id, COUNT( * ) AS cnt
   FROM ztravel
   GROUP BY agency_id
@@ -612,68 +612,68 @@ SELECT agency_id, COUNT( * ) AS cnt
   )
   INTO TABLE @DATA(lt_above_avg).
 
-" ⚠️ Correlated subquery — execute once per outer row → có thể chậm
-" Prefer JOIN hoặc CTE thay correlated subquery khi có thể
+" ⚠️ Correlated subquery — executes once per outer row → can be slow
+" Prefer JOIN or CTE over a correlated subquery when possible
 SELECT travel_id,
        ( SELECT MAX( flight_date ) FROM zbooking b
-         WHERE b~travel_id = t~travel_id ) AS latest_flight  " correlated — chạy per row!
+         WHERE b~travel_id = t~travel_id ) AS latest_flight  " correlated — runs per row!
   FROM ztravel AS t
   INTO TABLE @DATA(lt_with_latest).
-" → Better: LEFT JOIN với subquery hoặc CTE aggregation
+" → Better: LEFT JOIN with a subquery or CTE aggregation
 ```
 
 ---
 
 ## 11. Table Buffering
 
-ABAP SQL có thể đọc từ **SAP buffer** (AS ABAP memory) thay vì hit HANA DB. Quan trọng cho performance của customizing tables.
+ABAP SQL can read from the **SAP buffer** (AS ABAP memory) instead of hitting the HANA DB. Important for the performance of customizing tables.
 
 ```abap
-" Table buffering config trong SE11 (ABAP Dictionary):
+" Table buffering config in SE11 (ABAP Dictionary):
 "   Buffering Type:
-"     Not Buffered   → luôn đọc từ DB (e.g. transactional tables: MARA, EKPO)
-"     Full Buffering → toàn bộ table load vào buffer (e.g. T001 — company codes)
-"     Generic Area   → buffer theo key prefix (e.g. TSTC theo PGMNA prefix)
+"     Not Buffered   → always read from DB (e.g. transactional tables: MARA, EKPO)
+"     Full Buffering → the whole table is loaded into the buffer (e.g. T001 — company codes)
+"     Generic Area   → buffer by key prefix (e.g. TSTC by PGMNA prefix)
 
-" ✅ Đọc từ buffered table — tự động (không cần code đặc biệt)
+" ✅ Reading from a buffered table — automatic (no special code needed)
 " T005T (countries), T001 (company codes), NRIV (number ranges) → fully buffered
 SELECT land1, landx FROM t005t WHERE spras = @sy_langu
-  INTO TABLE @DATA(lt_countries).    " → đọc từ buffer, không hit DB
+  INTO TABLE @DATA(lt_countries).    " → read from buffer, no DB hit
 
-" ✅ BYPASS BUFFER — force đọc trực tiếp từ DB (bỏ qua buffer)
-" Dùng khi cần data realtime, sau khi UPDATE/INSERT trực tiếp
+" ✅ BYPASS BUFFER — force a direct DB read (skips the buffer)
+" Use when you need real-time data, e.g. right after a direct UPDATE/INSERT
 SELECT land1, landx FROM t005t
   BYPASS BUFFER
   WHERE spras = @sy_langu
   INTO TABLE @DATA(lt_fresh).
 
-" ⚠️ Những gì BỎ QUA buffer tự động:
-"   - JOIN queries (JOIN bypass buffer cả 2 bảng)
+" ⚠️ What automatically BYPASSES the buffer:
+"   - JOIN queries (JOIN bypasses the buffer for both tables)
 "   - UNION queries
-"   - ORDER BY trên non-key field
+"   - ORDER BY on a non-key field
 "   - GROUP BY
-"   - SELECT *  (không, SELECT * vẫn dùng buffer nếu có)
+"   - SELECT *  (no, SELECT * still uses the buffer if available)
 "   - Aggregate functions
-" → Với buffered config tables: SELECT SINGLE với full key → luôn dùng buffer
+" → For buffered config tables: SELECT SINGLE with full key → always uses the buffer
 ```
 
 ---
 
-## 12. AMDP — Khi Nào Dùng
+## 12. AMDP — When to Use
 
-AMDP (ABAP Managed Database Procedures) = viết SQLScript chạy trực tiếp trên HANA.
+AMDP (ABAP Managed Database Procedures) = write SQLScript that runs directly on HANA.
 
 ```
-Chỉ dùng AMDP khi:
-  ✅ Cần HANA-specific function không có trong ABAP SQL (fuzzy search, complex window functions)
-  ✅ Logic xử lý lượng data cực lớn — repeated data transfer ABAP↔DB quá tốn kém
-  ✅ Complex statistical/ML operations trên DB layer
+Use AMDP only when:
+  ✅ You need a HANA-specific function not available in ABAP SQL (fuzzy search, complex window functions)
+  ✅ The logic processes very large data volumes — repeated ABAP↔DB data transfer is too expensive
+  ✅ Complex statistical/ML operations on the DB layer
 
-KHÔNG dùng AMDP khi:
-  ❌ ABAP SQL (CTE, JOIN, CASE) có thể giải quyết được → luôn prefer ABAP SQL
-  ❌ Logic đơn giản mà dùng AMDP → over-engineering, harder to test
-  ❌ Cần portability (AMDP chỉ chạy trên HANA)
-  ❌ ABAP Cloud public (restrictions áp dụng — OPTIONS READ-ONLY bắt buộc, client-safe)
+Do NOT use AMDP when:
+  ❌ ABAP SQL (CTE, JOIN, CASE) can solve it → always prefer ABAP SQL
+  ❌ Simple logic implemented with AMDP → over-engineering, harder to test
+  ❌ You need portability (AMDP runs only on HANA)
+  ❌ Public ABAP Cloud (restrictions apply — OPTIONS READ-ONLY mandatory, client-safe)
 ```
 
 ```abap
@@ -695,7 +695,7 @@ CLASS zcl_travel_analytics IMPLEMENTATION.
     BY DATABASE PROCEDURE
     FOR HDB                           " HDB = SAP HANA Database
     LANGUAGE SQLSCRIPT
-    OPTIONS READ-ONLY                 " ← bắt buộc trong ABAP Cloud
+    OPTIONS READ-ONLY                 " ← mandatory in ABAP Cloud
     USING ztravel zbooking.           " ← declared DB objects
 
     et_result = SELECT
@@ -710,7 +710,7 @@ CLASS zcl_travel_analytics IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
-" ⚠️ AMDP chỉ edit được trong ADT (Eclipse) — không thể dùng SE24/SE80
+" ⚠️ AMDP can only be edited in ADT (Eclipse) — SE24/SE80 cannot be used
 ```
 
 ---
@@ -718,40 +718,40 @@ ENDCLASS.
 ## 13. Performance Decision Tree
 
 ```
-Cần đọc data từ DB?
+Need to read data from the DB?
 │
-├─ Có thể biểu diễn bằng 1 SQL statement (JOIN, CTE)?
-│  → ✅ Dùng SELECT với JOIN / CTE (1 DB roundtrip, HANA optimized)
+├─ Can it be expressed as 1 SQL statement (JOIN, CTE)?
+│  → ✅ Use SELECT with JOIN / CTE (1 DB roundtrip, HANA optimized)
 │
-├─ Driving data đã có trong internal table (từ ABAP logic)?
-│  → ✅ Dùng FOR ALL ENTRIES (sau IS NOT INITIAL check)
-│  → Nếu HANA + FDA enabled: tốt nhất
-│  → Nếu cần join nhiều fields: dùng JOIN với CTE thay FAE
+├─ Is the driving data already in an internal table (from ABAP logic)?
+│  → ✅ Use FOR ALL ENTRIES (after the IS NOT INITIAL check)
+│  → If HANA + FDA enabled: best option
+│  → If you need to join on many fields: use JOIN with a CTE instead of FAE
 │
-├─ Cần xử lý từng batch (> 100k rows, processing cần roundtrip)?
-│  → ✅ Dùng Database Cursor (OPEN CURSOR / FETCH PACKAGE SIZE n)
+├─ Need to process batch by batch (> 100k rows, processing needs roundtrips)?
+│  → ✅ Use Database Cursor (OPEN CURSOR / FETCH PACKAGE SIZE n)
 │
-├─ Cần phân tích phức tạp, logic multi-step?
-│  → ✅ Dùng CTE (WITH +name AS (...))
+├─ Need complex analysis, multi-step logic?
+│  → ✅ Use CTE (WITH +name AS (...))
 │
-├─ Cần HANA-specific function hoặc ultra-large data processing?
-│  → ✅ Dùng AMDP (last resort)
+├─ Need a HANA-specific function or ultra-large data processing?
+│  → ✅ Use AMDP (last resort)
 │
-└─ TUYỆT ĐỐI TRÁNH:
-   ❌ SELECT inside LOOP (N+1 = nhiều roundtrips)
-   ❌ SELECT * (tốn bandwidth + memory)
-   ❌ FAE mà không check IS NOT INITIAL (full table scan!)
-   ❌ ORDER BY non-indexed field trên table lớn
+└─ ABSOLUTELY AVOID:
+   ❌ SELECT inside LOOP (N+1 = many roundtrips)
+   ❌ SELECT * (wastes bandwidth + memory)
+   ❌ FAE without an IS NOT INITIAL check (full table scan!)
+   ❌ ORDER BY a non-indexed field on a large table
 ```
 
 ---
 
 ## 14. Anti-Patterns
 
-### SQL-AP-01 🔴 — SELECT bên trong LOOP (N+1 problem)
+### SQL-AP-01 🔴 — SELECT inside LOOP (N+1 problem)
 
 ```abap
-" ❌ WRONG — N+1 queries: 1 SELECT để lấy travels + N SELECT cho mỗi agency
+" ❌ WRONG — N+1 queries: 1 SELECT to fetch travels + N SELECTs, one per agency
 SELECT travel_id, agency_id, total_price FROM ztravel
   WHERE status = 'O'
   INTO TABLE @DATA(lt_travels).
@@ -764,7 +764,7 @@ LOOP AT lt_travels INTO DATA(ls_travel).
   " ...
 ENDLOOP.
 
-" ✅ CORRECT — JOIN trong 1 SELECT duy nhất
+" ✅ CORRECT — a single JOIN in 1 SELECT
 SELECT t~travel_id, t~total_price,
        a~agency_name, a~country_code
   FROM ztravel AS t
@@ -775,10 +775,10 @@ SELECT t~travel_id, t~total_price,
 
 ---
 
-### SQL-AP-02 🔴 — FOR ALL ENTRIES không có IS NOT INITIAL
+### SQL-AP-02 🔴 — FOR ALL ENTRIES without IS NOT INITIAL
 
 ```abap
-" ❌ WRONG — nếu lt_travel_keys empty → FULL TABLE SCAN → timeout / dump
+" ❌ WRONG — if lt_travel_keys is empty → FULL TABLE SCAN → timeout / dump
 SELECT travel_id, total_price FROM ztravel
   FOR ALL ENTRIES IN @lt_travel_keys
   WHERE travel_id = @lt_travel_keys-travel_id
@@ -795,12 +795,12 @@ ENDIF.
 
 ---
 
-### SQL-AP-03 🔴 — SELECT * trên large table
+### SQL-AP-03 🔴 — SELECT * on a large table
 
 ```abap
-" ❌ WRONG — load tất cả 50+ fields dù chỉ cần 4
+" ❌ WRONG — loads all 50+ fields although only 4 are needed
 SELECT * FROM mara WHERE mtart = 'FERT' INTO TABLE @DATA(lt_mara).
-" MARA có ~150 fields — tốn network, memory, HANA I/O
+" MARA has ~150 fields — wastes network, memory, HANA I/O
 
 " ✅ CORRECT
 SELECT matnr, mtart, meins, matkl
@@ -810,10 +810,10 @@ SELECT matnr, mtart, meins, matkl
 
 ---
 
-### SQL-AP-04 🟠 — ORDER BY non-indexed field trên large data
+### SQL-AP-04 🟠 — ORDER BY a non-indexed field on large data
 
 ```abap
-" ❌ RISKY — ORDER BY description (không phải index) trên ZTRAVEL lớn
+" ❌ RISKY — ORDER BY description (not an index) on a large ZTRAVEL
 SELECT travel_id, description FROM ztravel
   WHERE status = 'O'
   ORDER BY description      " ← full table sort, no index benefit
@@ -825,27 +825,27 @@ SELECT travel_id, description FROM ztravel
   ORDER BY begin_date, travel_id   " ← primary key fields, indexed
   INTO TABLE @DATA(lt).
 
-" ✅ Option B: Sort trong ABAP sau khi SELECT (nếu result set nhỏ)
+" ✅ Option B: Sort in ABAP after the SELECT (if the result set is small)
 SELECT travel_id, description FROM ztravel
   WHERE status = 'O'
   INTO TABLE @DATA(lt).
-SORT lt BY description.   " ← sort trong ABAP, không tốn DB
+SORT lt BY description.   " ← sort in ABAP, no DB cost
 ```
 
 ---
 
-### SQL-AP-05 🟠 — Correlated subquery thay vì JOIN/CTE
+### SQL-AP-05 🟠 — Correlated subquery instead of JOIN/CTE
 
 ```abap
-" ❌ SLOW — correlated subquery chạy 1 lần per outer row
+" ❌ SLOW — correlated subquery runs once per outer row
 SELECT travel_id,
        ( SELECT agency_name FROM zagency WHERE agency_id = t~agency_id ) AS name
   FROM ztravel AS t
   WHERE status = 'O'
   INTO TABLE @DATA(lt).
-" → N subquery executions cho N travel rows
+" → N subquery executions for N travel rows
 
-" ✅ CORRECT — JOIN 1 lần
+" ✅ CORRECT — JOIN once
 SELECT t~travel_id, a~agency_name
   FROM ztravel AS t
   INNER JOIN zagency AS a ON a~agency_id = t~agency_id
@@ -855,66 +855,66 @@ SELECT t~travel_id, a~agency_name
 
 ---
 
-### SQL-AP-06 🟠 — Missing WHERE clause trên large table
+### SQL-AP-06 🟠 — Missing WHERE clause on a large table
 
 ```abap
-" ❌ WRONG — SELECT không có WHERE → full table scan
+" ❌ WRONG — SELECT without WHERE → full table scan
 SELECT travel_id, status FROM ztravel
   INTO TABLE @DATA(lt_all).
-" → có thể hàng triệu rows
+" → may be millions of rows
 
-" ✅ CORRECT — luôn có WHERE, hoặc dùng UP TO nếu cố ý lấy tất cả
+" ✅ CORRECT — always have a WHERE, or use UP TO if you deliberately want everything
 SELECT travel_id, status FROM ztravel
-  WHERE mandt = @sy-mandt    " ← ít nhất filter theo client
+  WHERE mandt = @sy-mandt    " ← at least filter by client
     AND begin_date >= @lv_cutoff_date
   INTO TABLE @DATA(lt).
 
-" Hoặc pagination nếu cần all data
+" Or pagination if you need all the data
 SELECT travel_id, status FROM ztravel
   ORDER BY travel_id
-  OFFSET @lv_offset ROWS
-  FETCH NEXT 1000 ROWS ONLY
-  INTO TABLE @DATA(lt_page).
+  INTO TABLE @DATA(lt_page)
+  UP TO 1000 ROWS
+  OFFSET @lv_offset.
 ```
 
 ---
 
-### SQL-AP-07 🟡 — Dùng LIKE thay vì CONTAINS (fuzzy search)
+### SQL-AP-07 🟡 — Using LIKE instead of CONTAINS (fuzzy search)
 
 ```abap
-" ⚠️ CAUTION — LIKE '%keyword%' → full scan, không dùng được index
+" ⚠️ CAUTION — LIKE '%keyword%' → full scan, cannot use an index
 SELECT travel_id, description FROM ztravel
   WHERE description LIKE '%Paris%'    " ← leading wildcard = no index
   INTO TABLE @DATA(lt).
 
-" ✅ HANA Fuzzy Search — nếu cần full-text search (HANA only)
-" Note: syntax dưới là HANA native SQL, không phải standard ABAP SQL
-" Dùng CDS view với @Search.searchable annotation thay thế trong ABAP Cloud
+" ✅ HANA Fuzzy Search — if you need full-text search (HANA only)
+" Note: the syntax below is HANA native SQL, not standard ABAP SQL
+" Use a CDS view with the @Search.searchable annotation instead in ABAP Cloud
 
-" ✅ ABAP Cloud preferred: CDS Text Search với @Search annotation
-" hoặc dùng ABAP SQL LIKE với leading literal (có thể dùng index):
+" ✅ ABAP Cloud preferred: CDS Text Search with the @Search annotation
+" or use ABAP SQL LIKE with a leading literal (an index can be used):
 SELECT travel_id, description FROM ztravel
-  WHERE description LIKE 'Paris%'    " ← leading literal → index có thể dùng
+  WHERE description LIKE 'Paris%'    " ← leading literal → index can be used
   INTO TABLE @DATA(lt).
 ```
 
 ---
 
-### SQL-AP-08 🟡 — MANDT field trong WHERE (redundant trong modern ABAP)
+### SQL-AP-08 🟡 — MANDT field in WHERE (redundant in modern ABAP)
 
 ```abap
-" ⚠️ Không cần explicit MANDT trong ABAP SQL — tự động thêm
+" ⚠️ Explicit MANDT is not needed in ABAP SQL — added automatically
 SELECT travel_id FROM ztravel
-  WHERE mandt = @sy-mandt    " ← redundant, ABAP SQL tự handle
+  WHERE mandt = @sy-mandt    " ← redundant, ABAP SQL handles it
     AND status = 'O'
   INTO TABLE @DATA(lt).
 
-" ✅ CORRECT — bỏ MANDT, ABAP SQL tự inject
+" ✅ CORRECT — drop MANDT, ABAP SQL injects it
 SELECT travel_id FROM ztravel
   WHERE status = 'O'
   INTO TABLE @DATA(lt).
 
-" Exception: khi dùng AMDP / Native SQL → phải explicit filter MANDT
+" Exception: with AMDP / Native SQL → MANDT must be filtered explicitly
 ```
 
 ---
@@ -928,7 +928,7 @@ SELECT travel_id FROM ztravel
 | FOR ALL ENTRIES | https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/index.htm?file=abapselect_for_all_entries.htm |
 | WITH (CTE) — SAP Help | https://help.sap.com/doc/abapdocu_753_index_htm/7.53/en-US/abapwith.htm |
 | UNION — SAP Help | https://help.sap.com/doc/abapdocu_752_index_htm/7.52/en-US/abapunion.htm |
-| OFFSET / FETCH NEXT | https://help.sap.com/doc/abapdocu_753_index_htm/7.53/en-US/abapselect_up_to_offset.htm |
+| UP TO / OFFSET | https://help.sap.com/doc/abapdocu_753_index_htm/7.53/en-US/abapselect_up_to_offset.htm |
 | CTE Blog (ABAP 7.51 release) | https://blogs.sap.com/2016/10/18/abap-news-release-7.51-common-table-expressions-cte-open-sql/ |
 | Open SQL in 7.50 (UNION, host expr) | https://help.sap.com/doc/abapdocu_751_index_htm/7.51/en-US/abennews-750-open_sql.htm |
 | AMDP — SAP Help | https://help.sap.com/doc/abapdocu_751_index_htm/7.51/en-US/abenamdp.htm |

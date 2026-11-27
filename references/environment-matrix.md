@@ -239,7 +239,7 @@ How CAP connects to different SAP environments:
   "[production]":  { "kind": "odata-v4", "destination": "S4_DEST" }
 }
 ```
-> Source: https://cap.cloud.sap/docs/guides/using-services#destinations
+> Source: https://cap.cloud.sap/docs/guides/services/consuming-services#destinations
 
 ---
 
@@ -368,5 +368,5 @@ Both V2 and V4 in same CAP project?
 | S/4HANA Compatibility Packs | https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/sap-s-4hana-compatibility-packs/ba-p/14064509 |
 | S/4HANA What's New viewer | https://help.sap.com/whats-new/cf0cb2cb149647329b5d02aa96303f56 |
 | ECC vs S/4HANA technical | https://blog.sap-press.com/sap-ecc-vs-sap-s4hana-technical-foundations |
-| CAP destinations guide | https://cap.cloud.sap/docs/guides/using-services#destinations |
+| CAP destinations guide | https://cap.cloud.sap/docs/guides/services/consuming-services#destinations |
 | CDS 7.58 new features | https://www.absoft.co.uk/abap-cds-views-all-you-need-to-know/ |

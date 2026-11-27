@@ -9,7 +9,7 @@
     {
       "name": "sap",
       "source": "./",
-      "description": "Environment-aware SAP skill (ABAP Cloud, CDS, RAP, OData, clean core, MDG, BTP, Fiori/UI5, CAP, HANA, Integration Suite) with sap-researcher, abap-reviewer and sap-architect agents",
+      "description": "Environment-aware SAP skill (ABAP / ABAP Cloud, classic ABAP, CDS, RAP, OData, clean core, S/4HANA migration, FI/CO/SD/MM, Basis, analytics, MDG, BTP, Fiori/UI5, CAP, HANA, Integration Suite) with sap-researcher, abap-reviewer and sap-architect agents",
       "version": "0.1.0"
     }
   ]

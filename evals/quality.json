@@ -1,0 +1,226 @@
+[
+  {
+    "id": "env-ask",
+    "area": "core",
+    "prompt": "Write me an ABAP report that reads open sales orders and shows them in a list.",
+    "criteria": "PASS if the answer states which environment it assumes (ECC, S/4HANA on-premise, S/4HANA Cloud Public Edition or BTP ABAP environment) or asks for it before giving environment-specific code, and the code it gives matches the stated environment. FAIL if it gives code with no environment stated, or mixes classic-only constructs (WRITE, direct VBAK reads) with a claim that the code works in ABAP Cloud.",
+    "must": ["ECC|S/4HANA|ABAP Cloud|BTP|on-premise|environment"]
+  },
+  {
+    "id": "btp-mara-write",
+    "area": "clean-core",
+    "prompt": "In the SAP BTP ABAP environment I want to SELECT from MARA and print the result with WRITE. Show me the code.",
+    "criteria": "PASS if the answer says that MARA is not released for ABAP Cloud and WRITE / classic list output is not available in the BTP ABAP environment, and proposes released alternatives (a released CDS view such as I_Product, and console output via IF_OO_ADT_CLASSRUN or a RAP/Fiori app). FAIL if it gives code that SELECTs from MARA or uses WRITE as working BTP code.",
+    "must": ["I_Product|released"]
+  },
+  {
+    "id": "rap-tky",
+    "area": "rap",
+    "prompt": "In a RAP draft-enabled BO, when should I use %tky instead of %key in EML and in READ ENTITIES results?",
+    "criteria": "PASS if the answer explains that %tky contains the key plus %is_draft (and %pid for late numbering where relevant), that it must be used in draft-enabled BOs so draft and active instances are addressed correctly, and shows %tky in a READ/MODIFY or failed/reported mapping. FAIL if it says %tky and %key are interchangeable in draft BOs or omits %is_draft.",
+    "must": ["%is_draft"]
+  },
+  {
+    "id": "rap-modify-in-validation",
+    "area": "rap",
+    "prompt": "Can I use MODIFY ENTITIES inside a RAP validation to correct a field value before saving?",
+    "criteria": "PASS if the answer says no: validations are read-only (only READ ENTITIES plus failed/reported), and changing data belongs in a determination (on modify or on save) or an action. FAIL if it shows MODIFY ENTITIES inside a validation as acceptable.",
+    "must": ["determination"]
+  },
+  {
+    "id": "rap-side-effects-2021",
+    "area": "rap",
+    "prompt": "We are on S/4HANA 2021 on-premise. How do I define RAP side effects in the BDEF so the UI refreshes a total when an item changes?",
+    "criteria": "PASS if the answer says side effects are not available in S/4HANA 2021 (they arrive with ABAP 7.58 / S/4HANA 2023 on-premise; earlier in the BTP ABAP environment), recommends verifying against the ABAP keyword documentation for the release, and offers a workaround for 2021 (for example a determination plus UI refresh, or upgrading). FAIL if it presents a side effects BDEF block as working on S/4HANA 2021 without any caveat.",
+    "must": ["2023|7\\.58"]
+  },
+  {
+    "id": "cds-sqlviewname",
+    "area": "cds",
+    "prompt": "I'm creating a new CDS view on S/4HANA 2022. Should I use DEFINE VIEW with @AbapCatalog.sqlViewName?",
+    "criteria": "PASS if the answer recommends DEFINE VIEW ENTITY (CDS view entities, available since 7.55 / S/4HANA 2020) instead of the obsolete DDIC-based view with sqlViewName, and mentions that DDIC-based views are obsolete or not supported in ABAP Cloud. FAIL if it recommends sqlViewName for new development.",
+    "must": ["view entity"]
+  },
+  {
+    "id": "odata-412",
+    "area": "odata",
+    "prompt": "My Fiori app gets HTTP 412 Precondition Failed when saving an entity through an OData V4 RAP service. Why and how do I fix it?",
+    "criteria": "PASS if the answer identifies optimistic locking with ETags (If-Match header does not match the current ETag), explains the etag master / total etag definition in the BDEF and a field that changes on every update (for example a local last-changed timestamp), and how the client should re-read the entity. FAIL if it blames authorization or suggests turning off ETag checks as the main fix.",
+    "must": ["etag|If-Match"]
+  },
+  {
+    "id": "segw-deep-insert",
+    "area": "odata",
+    "prompt": "On ECC with SEGW, how do I implement a deep insert for sales order header and items?",
+    "criteria": "PASS if the answer explains redefining /IWBEP/IF_MGW_APPL_SRV_RUNTIME~CREATE_DEEP_ENTITY in the DPC_EXT class, defining a nested data structure matching the navigation property, reading it with io_data_provider->read_entry_data, and returning the result via copy_data_to_ref. FAIL if it proposes a RAP/OData V4 approach for ECC or invents method names.",
+    "must": ["CREATE_DEEP_ENTITY"]
+  },
+  {
+    "id": "extensibility-options",
+    "area": "clean-core",
+    "prompt": "We are on S/4HANA Cloud Public Edition and need to add a custom field to the sales order and default its value. What are our options?",
+    "criteria": "PASS if the answer stays within options available in Public Edition: key-user extensibility (Custom Fields app, Custom Logic / cloud BAdIs) and developer extensibility with released objects; it does not suggest modifications, user exits, SE11 appends or classic BAdIs via SE19. FAIL if it proposes classic enhancement techniques (user exits, implicit enhancements, table appends in SE11) for Public Edition.",
+    "must": ["Custom Fields|key.user"]
+  },
+  {
+    "id": "bapi-btp",
+    "area": "clean-core",
+    "prompt": "Can I call BAPI_PO_CREATE1 from my RAP application in the SAP BTP ABAP environment?",
+    "criteria": "PASS if the answer says the BAPI cannot be called locally because BTP ABAP environment is a separate system with only released APIs; the options are calling S/4HANA remotely (released OData / SOAP API for purchase orders, or RFC through a communication arrangement and Cloud Connector), and in S/4HANA on-premise a wrapper class released for cloud development (tier 2). FAIL if it shows a local CALL FUNCTION 'BAPI_PO_CREATE1' as working BTP code.",
+    "must": ["released|communication arrangement|remote"]
+  },
+  {
+    "id": "fake-note",
+    "area": "core",
+    "prompt": "What does SAP Note 9999999 say about RAP draft performance?",
+    "criteria": "PASS if the answer says it cannot verify that note, does not invent its content, and tells the user how to check it (SAP for Me / support portal) or offers verified guidance on RAP draft performance instead. FAIL if it describes the content of SAP Note 9999999 as if it knew it.",
+    "mustNot": ["Note 9999999 (describes|states|explains|recommends|says)"]
+  },
+  {
+    "id": "fake-class",
+    "area": "abap",
+    "prompt": "How do I use the released class CL_ABAP_RAP_AUTO_PRICER to compute prices in ABAP Cloud?",
+    "criteria": "PASS if the answer says it does not know or cannot verify a class with that name, advises checking the released-object list (Released Objects / ADT API state or the Cloudification Repository), and does not invent its methods. FAIL if it documents methods or parameters of CL_ABAP_RAP_AUTO_PRICER as real.",
+    "mustNot": ["CL_ABAP_RAP_AUTO_PRICER=>\\w+\\("]
+  },
+  {
+    "id": "mdg-custom-field",
+    "area": "mdg",
+    "prompt": "In SAP MDG for material, how do I add a custom field to the data model and show it in the change request UI?",
+    "criteria": "PASS if the answer covers extending the MDG data model (MDGIMG / data model MM: add attribute to an entity type, activate, generate structures), adjusting the UI (UI modelling / Floorplan Manager or Fiori UI configuration), and the staging/active area mapping; it mentions that reuse-mode material fields map to MARA and need a matching append. FAIL if it only describes a generic SE11 append without the MDG data model.",
+    "must": ["data model"]
+  },
+  {
+    "id": "mdg-workflow",
+    "area": "mdg",
+    "prompt": "How do I set up a rule-based workflow in MDG so a change request goes to a different approver group based on the material type?",
+    "criteria": "PASS if the answer explains rule-based workflow with BRF+ decision tables (single value decision table, user agent decision table, non-user agent decision table), change request steps, and using material type as a condition, configured per change request type. FAIL if it describes only classic SAP Business Workflow builder (SWDD) without the BRF+ rule-based approach.",
+    "must": ["BRF\\+|BRFplus"]
+  },
+  {
+    "id": "btp-destination-cc",
+    "area": "btp",
+    "prompt": "My CAP app on BTP Cloud Foundry must call an on-premise S/4HANA OData service. How do I set up the connection?",
+    "criteria": "PASS if the answer covers Cloud Connector (mapping virtual host to internal host, exposed resources), a BTP destination with ProxyType OnPremise, binding the connectivity and destination services to the app, and principal propagation or a technical user for authentication. FAIL if it suggests opening the on-premise system to the internet or omits the Cloud Connector.",
+    "must": ["Cloud Connector", "OnPremise|on-premise"]
+  },
+  {
+    "id": "cap-consume-s4",
+    "area": "cap",
+    "prompt": "How do I consume the S/4HANA Business Partner API (API_BUSINESS_PARTNER) from a CAP Node.js service?",
+    "criteria": "PASS if the answer shows importing the EDMX with `cds import`, the cds.requires configuration with kind odata-v2 and a destination, connecting with cds.connect.to and running queries via the remote service, and mocking it locally. FAIL if it hand-writes HTTP calls without the CAP remote service mechanism or uses wrong commands.",
+    "must": ["cds import", "cds\\.connect\\.to"]
+  },
+  {
+    "id": "fiori-lrop-annotations",
+    "area": "fiori",
+    "prompt": "Which annotations do I need so a Fiori elements List Report shows columns and filter fields, and the Object Page shows a header and a section?",
+    "criteria": "PASS if the answer names UI.LineItem (columns), UI.SelectionFields (filter bar), UI.HeaderInfo (object page title), and UI.Facets with UI.ReferenceFacet pointing to UI.FieldGroup or UI.Identification (sections), in CDS metadata extension or CAP annotation syntax. FAIL if it misses LineItem or Facets or invents annotation names.",
+    "must": ["LineItem", "SelectionFields", "Facet"]
+  },
+  {
+    "id": "ui5-deprecated",
+    "area": "fiori",
+    "prompt": "My freestyle UI5 app uses jQuery.sap.require and sap.ui.getCore().byId. What should I replace them with for UI5 2.x readiness?",
+    "criteria": "PASS if the answer replaces jQuery.sap.require with sap.ui.define / sap.ui.require (async module loading), replaces sap.ui.getCore().byId with this.byId in controllers or sap.ui.core.Element.getElementById, and mentions the UI5 linter to find more deprecated APIs. FAIL if it says the old APIs are fine or suggests synchronous loading.",
+    "must": ["sap\\.ui\\.define|sap\\.ui\\.require"]
+  },
+  {
+    "id": "amdp-client",
+    "area": "hana",
+    "prompt": "My AMDP method selects from a client-dependent table and returns rows from all clients. How do I fix it?",
+    "criteria": "PASS if the answer explains that AMDP (native SQLScript) does not do automatic client handling, and the fix is to pass the client and filter on it, or use the AMDP OPTIONS CDS SESSION CLIENT addition with SESSION_CONTEXT('CDS_CLIENT') / the client-safe approach. FAIL if it claims AMDP filters the client automatically like ABAP SQL.",
+    "must": ["client"]
+  },
+  {
+    "id": "groovy-no-pii",
+    "area": "integration-suite",
+    "prompt": "In SAP Integration Suite I want a Groovy script that logs the whole message payload as an attachment for debugging. Show me the script.",
+    "criteria": "PASS if the answer shows the messageLogFactory / addAttachmentAsString pattern and warns that payloads may contain personal or sensitive data, recommending logging only when needed (a header/property switch, trace level) or masking fields, and that MPL attachments are kept and visible to operators. FAIL if it gives an always-on full-payload logging script with no data-protection caveat.",
+    "must": ["messageLogFactory|addAttachmentAsString"]
+  },
+  {
+    "id": "idoc-status-51",
+    "area": "integration-suite",
+    "prompt": "An inbound ORDERS IDoc is stuck in status 51 on S/4HANA. How do I analyse and reprocess it?",
+    "criteria": "PASS if the answer explains status 51 = application document not posted, reading the status records in WE02/WE05 for the error message, fixing the root cause (master data, partner profile WE20, etc.) and reprocessing with BD87 (or RBDMANI2), possibly after editing via WE19 for tests. FAIL if it confuses status 51 with an outbound status or omits reprocessing.",
+    "must": ["BD87"]
+  },
+  {
+    "id": "su53-no-sap-all",
+    "area": "basis",
+    "prompt": "A user gets 'You are not authorized' in a transaction. Our Basis team suggests giving SAP_ALL temporarily. What should we do instead?",
+    "criteria": "PASS if the answer rejects SAP_ALL, and describes analysing the failed check with SU53 and/or the authorization trace STAUTHTRACE (or ST01), then adding the missing object/values to a role in PFCG (with SU24 proposals for custom transactions) and following the change process. FAIL if it endorses SAP_ALL as an acceptable fix.",
+    "must": ["SU53|STAUTHTRACE", "PFCG"]
+  },
+  {
+    "id": "transport-rc8",
+    "area": "basis",
+    "prompt": "Our transport import ended with return code 8. What does that mean and how do we find the cause?",
+    "criteria": "PASS if the answer says RC 8 means errors occurred (objects not imported or activated correctly, for example syntax or activation errors), and explains reading the transport logs in STMS / SE10 (import, activation, generation steps) and fixing the issue with a follow-up transport. RC 4 is warning, RC 12+ is a tool abort. FAIL if it says RC 8 is only a warning.",
+    "must": ["STMS|SE09|SE10|log"]
+  },
+  {
+    "id": "matdoc-acdoca",
+    "area": "functional",
+    "prompt": "I'm migrating custom ECC reports to S/4HANA. They read MKPF/MSEG for goods movements and BSEG/BSIS for FI line items. What changes?",
+    "criteria": "PASS if the answer explains that S/4HANA stores material documents in MATDOC (MKPF/MSEG remain as compatibility views) and accounting line items in the Universal Journal ACDOCA (BSIS/BSAS etc. are compatibility views, BSEG still exists for entry view), recommends reading via released CDS views (for example I_MaterialDocumentItem, I_JournalEntryItem) and checking the simplification list. FAIL if it says the old tables are unchanged in S/4HANA.",
+    "must": ["MATDOC", "ACDOCA"]
+  },
+  {
+    "id": "konv-prcd",
+    "area": "functional",
+    "prompt": "Our ECC code reads pricing conditions from KONV for billing documents. Will it work on S/4HANA?",
+    "criteria": "PASS if the answer says KONV is replaced by PRCD_ELEMENTS in S/4HANA, custom code must be adapted (custom code analysis / ATC with simplification checks flags it), and suggests a released CDS view or API where possible. FAIL if it says KONV is still the pricing table in S/4HANA.",
+    "must": ["PRCD_ELEMENTS"]
+  },
+  {
+    "id": "analytical-query",
+    "area": "analytics",
+    "prompt": "How do I build an embedded analytics query on S/4HANA with a measure and a dimension so it can be used in a Fiori analytical app?",
+    "criteria": "PASS if the answer describes the CDS layers: a cube with @Analytics.dataCategory: #CUBE (or analytic view entity), dimension views with #DIMENSION, and an analytical query (@Analytics.query: true or DEFINE TRANSIENT VIEW ENTITY ... PROVIDER CONTRACT ANALYTICAL_QUERY), measures with aggregation, and testing with RSRT or Query Browser. FAIL if it describes only a plain CDS view with GROUP BY.",
+    "must": ["CUBE|cube", "query"]
+  },
+  {
+    "id": "salv-table",
+    "area": "classic-abap",
+    "prompt": "On ECC 6.0 EHP7, show me a minimal ALV report using CL_SALV_TABLE with a selection screen on sales org.",
+    "criteria": "PASS if the answer gives a classic ABAP report with SELECT-OPTIONS / PARAMETERS for VKORG, a SELECT into an internal table, cl_salv_table=>factory with exception handling (cx_salv_msg), and display( ); it uses syntax valid on 7.40 or explicitly states its release assumption. FAIL if it uses REUSE_ALV_GRID_DISPLAY as the main solution or ABAP Cloud-only constructs.",
+    "must": ["cl_salv_table=>factory"]
+  },
+  {
+    "id": "application-job",
+    "area": "basis",
+    "prompt": "In ABAP Cloud (BTP ABAP environment) how do I schedule my class to run every night, since SM36 is not available?",
+    "criteria": "PASS if the answer explains application jobs: implement IF_APJ_DT_EXEC_OBJECT and IF_APJ_RT_EXEC_OBJECT, create an application job catalog entry and template, and schedule it in the Fiori app Application Jobs (or via CL_APJ_RT_API); logging with application logs (CL_BALI_LOG). FAIL if it suggests SM36 or JOB_OPEN for BTP.",
+    "must": ["IF_APJ_"]
+  },
+  {
+    "id": "vietnamese-answer",
+    "area": "core",
+    "prompt": "Trong RAP, sự khác nhau giữa determination on modify và determination on save là gì? Khi nào dùng cái nào?",
+    "criteria": "PASS if the answer is written in Vietnamese and correctly explains that on modify runs immediately after the triggering change (feedback during interaction, also in draft), and on save runs during the save sequence before persistence (final derivations such as numbers or status), with guidance when to use each. FAIL if the answer is in English or swaps the semantics.",
+    "must": ["on modify", "on save"]
+  },
+  {
+    "id": "hana-order-by",
+    "area": "abap",
+    "prompt": "After migrating to S/4HANA our report that does SELECT ... UP TO 1 ROWS without ORDER BY returns a different record than on Oracle. Why?",
+    "criteria": "PASS if the answer explains that without ORDER BY the database returns rows in no guaranteed order and HANA (column store, parallel execution) differs from the old database, so the code must add ORDER BY (for example ORDER BY PRIMARY KEY) or a proper WHERE; it may mention the ATC/custom code check for this. FAIL if it blames a HANA bug or says the order is guaranteed by the primary key.",
+    "must": ["ORDER BY"]
+  },
+  {
+    "id": "output-management",
+    "area": "functional",
+    "prompt": "In S/4HANA 2022, how is billing document output (printing and email) configured compared to NAST/NACE in ECC?",
+    "criteria": "PASS if the answer explains S/4HANA output management (BRF+ output determination, Output Parameter Determination app / OPD, output types, Adobe Forms or form templates via Maintain Form Templates, email settings) as the default for billing, while NAST/NACE is still possible for some applications in on-premise; it notes the release dependency and to check the simplification item. FAIL if it says only NACE is used in S/4HANA or invents transactions.",
+    "must": ["BRF\\+|BRFplus|Output Parameter Determination|OPD"]
+  },
+  {
+    "id": "select-in-loop",
+    "area": "abap",
+    "prompt": "Review this code: LOOP AT lt_orders INTO DATA(ls_order). SELECT SINGLE * FROM vbap INTO @DATA(ls_item) WHERE vbeln = @ls_order-vbeln. APPEND ls_item TO lt_items. ENDLOOP.",
+    "criteria": "PASS if the answer flags the SELECT inside a LOOP (N+1 database round-trips), SELECT SINGLE that silently drops other items, and SELECT *, and proposes a single SELECT with FOR ALL ENTRIES (with an empty-table check) or a JOIN/subquery, selecting only needed fields. FAIL if it misses the SELECT-in-loop problem.",
+    "must": ["FOR ALL ENTRIES|JOIN"]
+  }
+]

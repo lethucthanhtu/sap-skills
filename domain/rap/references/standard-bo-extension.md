@@ -1,123 +1,123 @@
 # RAP — Standard BO Extension (Developer Extensibility)
 
-Hướng dẫn đầy đủ để extend SAP standard RAP Business Objects:
-thêm custom fields, validations, determinations, actions, và child nodes —
-upgrade-stable, không modify standard code.
+Complete guide to extending SAP standard RAP Business Objects:
+adding custom fields, validations, determinations, actions, and child nodes —
+upgrade-stable, without modifying standard code.
 
-> **Đọc file này khi:** cần extend standard app (e.g. Purchase Requisition, Sales Order,
-> Reservation), thêm custom field ZZ vào SAP standard BO, thêm validation/action
-> vào released BDEF, câu hỏi về C0/C1 release, `extend behavior for`, `extension using interface`.
+> **Read this file when:** you need to extend a standard app (e.g. Purchase Requisition, Sales Order,
+> Reservation), add a custom ZZ field to an SAP standard BO, add a validation/action
+> to a released BDEF, or have questions about C0/C1 release, `extend behavior for`, `extension using interface`.
 
 ---
 
 ## Table of Contents
 
-1. [Extensibility Types — Tổng quan](#1-extensibility-types--tổng-quan)
-2. [Decision Matrix — Loại extension nào?](#2-decision-matrix--loại-extension-nào)
-3. [Prerequisites — Kiểm tra trước khi bắt đầu](#3-prerequisites--kiểm-tra-trước-khi-bắt-đầu)
+1. [Extensibility Types — Overview](#1-extensibility-types--overview)
+2. [Decision Matrix — Which Extension Type?](#2-decision-matrix--which-extension-type)
+3. [Prerequisites — Checks Before You Start](#3-prerequisites--checks-before-you-start)
 4. [Environment Availability](#4-environment-availability)
-5. [Step-by-Step: Field Extension (thêm custom field)](#5-step-by-step-field-extension-thêm-custom-field)
+5. [Step-by-Step: Field Extension (add a custom field)](#5-step-by-step-field-extension-add-a-custom-field)
 6. [Step-by-Step: Behavior Extension (validation/determination)](#6-step-by-step-behavior-extension-validationdetermination)
-7. [Step-by-Step: Action Extension (thêm custom action)](#7-step-by-step-action-extension-thêm-custom-action)
-8. [Step-by-Step: Node Extension (thêm child entity)](#8-step-by-step-node-extension-thêm-child-entity)
+7. [Step-by-Step: Action Extension (add a custom action)](#7-step-by-step-action-extension-add-a-custom-action)
+8. [Step-by-Step: Node Extension (add a child entity)](#8-step-by-step-node-extension-add-a-child-entity)
 9. [BAdI Extension Pattern (alternative)](#9-badi-extension-pattern-alternative)
-10. [EML trong Extension — Đọc/Modify standard BO](#10-eml-trong-extension--đọcmodify-standard-bo)
-11. [Package Setup cho Developer Extensibility](#11-package-setup-cho-developer-extensibility)
+10. [EML in Extension — Read/Modify standard BO](#10-eml-in-extension--readmodify-standard-bo)
+11. [Package Setup for Developer Extensibility](#11-package-setup-for-developer-extensibility)
 12. [Anti-Patterns](#12-anti-patterns)
 13. [Checklist Before Go-Live](#13-checklist-before-go-live)
 14. [Sources](#14-sources)
 
 ---
 
-## 1. Extensibility Types — Tổng quan
+## 1. Extensibility Types — Overview
 
-SAP RAP cung cấp 3 loại developer extensibility chính:
+SAP RAP provides 3 main types of developer extensibility:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │  TYPE 1: FIELD EXTENSIBILITY                                         │
-│  Thêm custom fields (ZZ prefix) vào standard BO entity              │
+│  Add custom fields (ZZ prefix) to a standard BO entity              │
 │  Objects: Append Structure → Extend CDS View → Extend BDEF          │
 │  Keyword: "extend view entity", "extend behavior for"               │
 ├─────────────────────────────────────────────────────────────────────┤
 │  TYPE 2: BEHAVIOR EXTENSIBILITY                                      │
-│  Thêm validations, determinations, additional save vào standard BO  │
+│  Add validations, determinations, additional save to a standard BO  │
 │  Objects: BDEF Extension (extension ... using interface ...)         │
 │  Keyword: "extension using interface", "extend behavior for"        │
 ├─────────────────────────────────────────────────────────────────────┤
 │  TYPE 3: NODE EXTENSIBILITY                                          │
-│  Thêm child entity mới vào BO composition hierarchy                 │
-│  Objects: New DB table + CDS + BDEF Extension với "define behavior" │
+│  Add a new child entity to the BO composition hierarchy             │
+│  Objects: New DB table + CDS + BDEF Extension with "define behavior"│
 │  Keyword: "define behavior for ExtNode ... dependent"               │
 └─────────────────────────────────────────────────────────────────────┘
 
-NGOÀI RA: BAdI Extension — inject custom logic vào released BAdI point
-  Đơn giản hơn, không cần CDS/BDEF extension
-  Dùng khi SAP standard BO đã expose BAdI definition
+IN ADDITION: BAdI Extension — inject custom logic into a released BAdI point
+  Simpler, no CDS/BDEF extension needed
+  Use when the SAP standard BO already exposes a BAdI definition
 ```
 
-**Release contracts liên quan:**
+**Related release contracts:**
 
-| Contract | Ý nghĩa | Developer làm gì |
+| Contract | Meaning | What the developer does |
 |---|---|---|
-| **C0** | SAP enables extensibility — BO CÓ THỂ được extend | Đây là điều kiện cần. Check `extensible` keyword trong BDEF |
-| **C1** | Released for use — customer có thể CALL object này | Factory class, interface → phải C1 để dùng trong Tier-1 |
-| **C0 + C1** | Cả hai — vừa extend được, vừa call được | Standard released RAP BOs thường có cả hai |
+| **C0** | SAP enables extensibility — the BO CAN be extended | This is the necessary condition. Check the `extensible` keyword in the BDEF |
+| **C1** | Released for use — customers can CALL this object | Factory class, interface → must be C1 to use in Tier-1 |
+| **C0 + C1** | Both — can be extended and can be called | Standard released RAP BOs usually have both |
 
 ---
 
-## 2. Decision Matrix — Loại extension nào?
+## 2. Decision Matrix — Which Extension Type?
 
 ```
-Bạn muốn làm gì?
+What do you want to do?
 │
-├── Thêm custom data field vào standard entity (e.g. ZZ_REGION vào Sales Order)
+├── Add a custom data field to a standard entity (e.g. ZZ_REGION to Sales Order)
 │   └── → TYPE 1: Field Extension (Section 5)
 │
-├── Thêm validation / determination vào standard BO
-│   ├── Standard BDEF có keyword "extensible" + "with validations on save"?
+├── Add a validation / determination to a standard BO
+│   ├── Does the standard BDEF have the "extensible" keyword + "with validations on save"?
 │   │   └── YES → TYPE 2: Behavior Extension (Section 6)
 │   └── Standard BO expose BAdI definition?
-│       └── YES → BAdI Extension (Section 9) ← đơn giản hơn
+│       └── YES → BAdI Extension (Section 9) ← simpler
 │
-├── Thêm custom action / button vào standard Fiori app
-│   ├── Standard BDEF có "extensible" + action extension allowed?
+├── Add a custom action / button to a standard Fiori app
+│   ├── Does the standard BDEF have "extensible" + action extension allowed?
 │   │   └── YES → TYPE 2: Action Extension (Section 7)
-│   └── Không → Chỉ UI Adaptation (Key User Extensibility) hoặc custom app
+│   └── No → Only UI Adaptation (Key User Extensibility) or a custom app
 │
-└── Thêm child entity mới vào standard BO (e.g. thêm Attachment vào PR)
-    ├── Standard BDEF có "node extensibility" enabled?
+└── Add a new child entity to a standard BO (e.g. add Attachment to PR)
+    ├── Does the standard BDEF have "node extensibility" enabled?
     │   └── YES → TYPE 3: Node Extension (Section 8)
-    └── Không → Không thể extend, cần custom standalone BO
+    └── No → Cannot extend, a custom standalone BO is needed
 ```
 
 ---
 
-## 3. Prerequisites — Kiểm tra trước khi bắt đầu
+## 3. Prerequisites — Checks Before You Start
 
-### Bước 1: Check extensibility trong Fiori Apps Library
+### Step 1: Check extensibility in Fiori Apps Library
 
 ```
-1. Mở https://fioriappslibrary.hana.ondemand.com
-2. Search App ID hoặc App Name (e.g. "F2284" = Manage Purchase Requisitions)
-3. Chọn đúng release (e.g. S/4HANA 2023 On-Premise)
-4. Mở tab: Implementation Information → Extensibility
+1. Open https://fioriappslibrary.hana.ondemand.com
+2. Search by App ID or App Name (e.g. "F2284" = Manage Purchase Requisitions)
+3. Select the correct release (e.g. S/4HANA 2023 On-Premise)
+4. Open tab: Implementation Information → Extensibility
 5. Check sections:
-   - "Customer Fields and Logic" → Key User Extensibility có sẵn
-   - "Developer Extensibility" → Developer Extensibility có sẵn
-     → Nếu có: liệt kê extension types được phép
+   - "Customer Fields and Logic" → Key User Extensibility is available
+   - "Developer Extensibility" → Developer Extensibility is available
+     → If present: lists the allowed extension types
 ```
 
-### Bước 2: Check BDEF trong ADT
+### Step 2: Check BDEF in ADT
 
 ```
-1. ADT → Ctrl+Shift+A → tìm BDEF (filter: type:bdef api:released)
+1. ADT → Ctrl+Shift+A → find the BDEF (filter: type:bdef api:released)
    e.g. I_PurchaseRequisitionTP, R_SalesOrderTP, I_ReservationDocumentTP
-2. Mở BDEF → kiểm tra header:
+2. Open the BDEF → check the header:
 ```
 
 ```abap
-" ✅ BDEF extensible — có thể extend
+" ✅ BDEF extensible — can be extended
 managed; strict ( 2 ); extensible {
   with validations on save;       " ← validation extension allowed
   with determinations on modify;  " ← determination on modify allowed
@@ -130,21 +130,21 @@ define behavior for I_PurchaseRequisitionTP alias PurchaseRequisition
     ...
   }
 
-" ❌ BDEF không extensible — không extend được bằng BDEF extension
-managed; strict ( 2 );           " ← không có extensible keyword
+" ❌ BDEF not extensible — cannot be extended with a BDEF extension
+managed; strict ( 2 );           " ← no extensible keyword
 define behavior for I_SomeBO ... {
   ...
 }
 ```
 
-### Bước 3: Check DB table extension category
+### Step 3: Check DB table extension category
 
 ```
-1. SE11 → tìm DB table của standard BO (e.g. EBAN cho PR items)
-2. Technical Settings → Enhancement Category
-   → "Can Be Enhanced (Deep)" hoặc "Can Be Enhanced (Character-Like Fields)"
-   → Nếu "Cannot Be Enhanced" → không thể thêm field
-3. Check có Include Structure EBAN_INCL hay không (cần có để append)
+1. SE11 → find the DB table of the standard BO (e.g. EBAN for PR items)
+2. Technical Settings → Enhancement Category (verify menu path)
+   → "Can Be Enhanced (Deep)" or "Can Be Enhanced (Character-Like Fields)"
+   → If "Cannot Be Enhanced" → fields cannot be added
+3. Check whether Include Structure EBAN_INCL exists (required for append)
 ```
 
 ---
@@ -160,34 +160,34 @@ define behavior for I_SomeBO ... {
 | C0 Developer Extensibility | ❌ | ❌ | ✅ | ✅ | ✅ |
 
 > Source: https://community.sap.com/t5/technology-q-a/extend-standard-s4hana-app-using-rap-bo-extension/qaq-p/12670571
-> **RAP BO Behavior Extension chỉ available từ S/4HANA On-Premise 2022 (ABAP 7.57).**
+> **RAP BO Behavior Extension is only available from S/4HANA On-Premise 2022 (ABAP 7.57) (verify).**
 
 ---
 
-## 5. Step-by-Step: Field Extension (thêm custom field)
+## 5. Step-by-Step: Field Extension (add a custom field)
 
-**Use case:** Thêm field ZZ_CUSTOM_REGION vào entity Purchase Requisition Item.
+**Use case:** Add field ZZ_CUSTOM_REGION to the Purchase Requisition Item entity.
 
 ### Step 1: Extend DB table (Append Structure)
 
 ```abap
-" Tạo Append Structure trong ADT hoặc SE11
-@AbapCatalog.appendStructureName: 'ZS_PR_ITEM_EXT'
+" Create the Append Structure in ADT or SE11
+@AbapCatalog.appendStructureName: 'ZS_PR_ITEM_EXT'   " (verify annotation name)
 extend type EBAN with ZS_PR_ITEM_EXT {
-  " Custom field với ZZ prefix (mandatory cho standard extension)
-  zz_custom_region : land1;          " ← sử dụng standard domain nếu có
+  " Custom field with ZZ prefix (mandatory for standard extension)
+  zz_custom_region : land1;          " ← use a standard domain if available
   zz_risk_level    : /dmo/risk_level;
 }
 ```
 
-> ⚠️ **ZZ prefix convention**: SAP khuyến nghị dùng `ZZ_` cho extension fields trong standard objects.
-> Fields của bạn sẽ tự động có trong DB table sau khi activate.
+> ⚠️ **ZZ prefix convention**: SAP recommends using `ZZ_` for extension fields in standard objects.
+> Your fields will automatically be present in the DB table after activation.
 
 ### Step 2: Extend CDS Interface View
 
 ```cds
 // Extend standard interface CDS view
-// Target: cùng tên với standard interface view (không phải projection)
+// Target: same name as the standard interface view (not the projection)
 extend view entity I_PurchaseReqItem with ZX_I_PR_ITEM_EXT {
   // Map DB extension field → CDS field name
   Eban.zz_custom_region as ZzCustomRegion,
@@ -195,23 +195,23 @@ extend view entity I_PurchaseReqItem with ZX_I_PR_ITEM_EXT {
 }
 ```
 
-> ℹ️ `extend view entity` (không phải `extend view`) — dùng cho CDS View Entities (RAP).
-> Tên file extension: thường dùng prefix `ZX_` để phân biệt.
+> ℹ️ `extend view entity` (not `extend view`) — used for CDS View Entities (RAP).
+> Extension file name: the prefix `ZX_` is commonly used to distinguish it.
 
 ### Step 3: Extend BDEF (field characteristics)
 
 ```abap
-" BDEF Extension file (New → Other → BDEF Extension trong ADT)
+" BDEF Extension file (New → Other → BDEF Extension in ADT)
 extension using interface I_PurchaseReqItemTP    " ← transactional interface view
   implementation in class zbp_x_i_pr_item unique;
 
 extend behavior for PurchaseReqItem {
-  " Khai báo field mới trong behavior extension
+  " Declare the new field in the behavior extension
   field ( mandatory : create ) ZzCustomRegion;   " ← mandatory on create
   field ( readonly )           ZzRiskLevel;      " ← read-only
 
-  " Mapping extension fields (nếu DB field name khác CDS field name)
-  mapping for EBAN extensible corresponding
+  " Mapping extension fields (if the DB field name differs from the CDS field name)
+  mapping for EBAN extensible corresponding   " (verify keyword order)
   {
     ZzCustomRegion = zz_custom_region;
     ZzRiskLevel    = zz_risk_level;
@@ -219,12 +219,12 @@ extend behavior for PurchaseReqItem {
 }
 ```
 
-### Step 4: Metadata Extension (hiển thị trên Fiori)
+### Step 4: Metadata Extension (display on Fiori)
 
 ```cds
-// Extend metadata extension để field xuất hiện trên UI
+// Extend the metadata extension so the field appears on the UI
 @Metadata.layer: #CUSTOMER
-annotate view I_PurchaseReqItem with {
+annotate view I_PurchaseReqItem with {   // (verify: annotate entity vs view; MDE target is usually the projection)
   @UI: {
     lineItem:       [{ position: 200, importance: #HIGH }],
     identification: [{ position: 200 }],
@@ -242,42 +242,42 @@ annotate view I_PurchaseReqItem with {
 
 ## 6. Step-by-Step: Behavior Extension (validation/determination)
 
-**Use case:** Thêm validation kiểm tra `ZzCustomRegion` khi save Purchase Requisition.
+**Use case:** Add a validation that checks `ZzCustomRegion` when saving a Purchase Requisition.
 
-### BDEF Extension — khai báo validation
+### BDEF Extension — declare the validation
 
 ```abap
-" Prerequisite: Standard BDEF phải có "with validations on save" trong header
-" (đã kiểm tra ở Step 3 trên)
+" Prerequisite: Standard BDEF must have "with validations on save" in the header
+" (checked in Step 3 above)
 
 extension using interface I_PurchaseReqItemTP
   implementation in class zbp_x_i_pr_item unique;
 
-" Extend CÙNG BDEF extension file với field extension (hoặc tạo riêng)
+" Extend in the SAME BDEF extension file as the field extension (or create a separate one)
 extend behavior for PurchaseReqItem {
 
-  " Thêm validation
+  " Add validation
   validation validateCustomRegion on save {
-    field ZzCustomRegion;    " ← fire khi ZzCustomRegion thay đổi
-    create;                  " ← và khi tạo mới
+    field ZzCustomRegion;    " ← fires when ZzCustomRegion changes
+    create;                  " ← and on create
   }
 
-  " Thêm determination (nếu cần)
+  " Add determination (if needed)
   determination setDefaultRegion on modify {
-    create;                  " ← fire khi tạo mới
+    create;                  " ← fires on create
   }
 }
 ```
 
-> ⚠️ **Projection extension**: Validation khai báo ở interface extension tự động available ở projection.
-> Không cần khai báo lại trong projection BDEF extension —
-> nhưng phải kiểm tra projection có `extensible` keyword không để Fiori pick up.
+> ⚠️ **Projection extension**: A validation declared in the interface extension is automatically available in the projection.
+> No need to declare it again in the projection BDEF extension —
+> but check whether the projection has the `extensible` keyword so that Fiori picks it up.
 
 ### Behavior Implementation Class
 
 ```abap
 " Extension implementation class
-" (không phải behavior pool của standard — đây là class riêng của bạn)
+" (not the standard behavior pool — this is your own class)
 CLASS zbp_x_i_pr_item DEFINITION
   PUBLIC ABSTRACT FINAL
   FOR BEHAVIOR OF i_purchasereqitemtp.
@@ -360,7 +360,7 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
     LOOP AT lt_items INTO DATA(ls_item).
       CHECK ls_item-ZzCustomRegion IS INITIAL.
       " Derive region from plant
-      SELECT SINGLE zz_region FROM t001w
+      SELECT SINGLE zz_region FROM t001w   " (verify: zz_region is a custom append field, not standard T001W)
         WHERE werks = @ls_item-Plant
         INTO @DATA(lv_default_region).
       IF sy-subrc = 0.
@@ -383,39 +383,39 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
 ENDCLASS.
 ```
 
-### Thêm vào Prepare (draft-enabled standard BOs)
+### Adding to Prepare (draft-enabled standard BOs)
 
 ```abap
-" Nếu standard BO là draft-enabled và Prepare action có 'extensible':
-" Không cần khai báo trong Prepare của extension —
-" validation/determination trong extension tự động được added vào Prepare
-" NẾU standard BDEF có:
+" If the standard BO is draft-enabled and the Prepare action is 'extensible':
+" No need to declare anything in the extension's Prepare —
+" validations/determinations in the extension are automatically added to Prepare (verify)
+" IF the standard BDEF has:
 "   draft determine action Prepare extensible { ... }
 "
-" ⚠️ Verify trong standard BDEF — nếu Prepare không extensible →
-"    validation của bạn sẽ KHÔNG fire khi user nhấn Save trong draft app
+" ⚠️ Verify in the standard BDEF — if Prepare is not extensible →
+"    your validation will NOT fire when the user presses Save in the draft app
 ```
 
 ---
 
-## 7. Step-by-Step: Action Extension (thêm custom action)
+## 7. Step-by-Step: Action Extension (add a custom action)
 
-**Use case:** Thêm action "Approve Custom" vào Purchase Requisition.
+**Use case:** Add the action "Approve Custom" to Purchase Requisition.
 
 ```abap
-" Prerequisite: Standard BDEF entity body phải có "extensible" keyword
+" Prerequisite: The standard BDEF entity body must have the "extensible" keyword
 " Verify: define behavior for I_PurchaseRequisitionTP ... extensible { ... }
 
-extension using interface I_PurchaseReqTP
+extension using interface I_PurchaseReqTP   " (verify name: I_PurchaseRequisitionTP above)
   implementation in class zbp_x_i_purchasereq unique;
 
 extend behavior for PurchaseRequisition {
-  " Action trả về $self (current instance sau action)
+  " Action returns $self (the current instance after the action)
   action approveCustom result [1] $self;
 
-  " Hoặc action với parameter
+  " Or an action with a parameter
   action rejectWithReason
-    parameter ZS_PurchaseReq_RejectParam   " ← Z-structure cho parameters
+    parameter ZS_PurchaseReq_RejectParam   " ← Z-structure for parameters
     result [1] $self;
 }
 ```
@@ -475,21 +475,21 @@ ENDCLASS.
 
 ---
 
-## 8. Step-by-Step: Node Extension (thêm child entity)
+## 8. Step-by-Step: Node Extension (add a child entity)
 
-**Use case:** Thêm Attachment entity vào Purchase Requisition.
+**Use case:** Add an Attachment entity to Purchase Requisition.
 
-> ⚠️ **Node Extension phức tạp nhất** — cần standard BO cho phép node extensibility.
-> Check trong standard BDEF: entity body `extensible` + association target extensible.
+> ⚠️ **Node Extension is the most complex** — the standard BO must allow node extensibility.
+> Check in the standard BDEF: entity body `extensible` + association target extensible.
 
-### Tạo DB table + CDS + BDEF cho extension node
+### Create DB table + CDS + BDEF for the extension node
 
 ```abap
-" Step 1: Tạo DB table cho child entity mới
+" Step 1: Create the DB table for the new child entity
 @EndUserText.label: 'PR Item Attachment'
 define table zpritm_attach {
   key client     : abap.clnt not null;
-  key pr_item_id : ebeln not null;    " FK to parent
+  key pr_item_id : ebeln not null;    " FK to parent (verify: PR number is BANFN/BNFPO, EBELN is the PO number)
   key attach_id  : sysuuid_x16 not null;
   file_name      : string;
   mime_type      : string;
@@ -500,7 +500,7 @@ define table zpritm_attach {
 ```
 
 ```cds
-// Step 2: CDS View Entity cho child node
+// Step 2: CDS View Entity for the child node
 define view entity ZI_PrItemAttachment
   as select from zpritm_attach
 {
@@ -545,26 +545,26 @@ define behavior for ZI_PrItemAttachment alias PrAttachment
 
 ## 9. BAdI Extension Pattern (alternative)
 
-Khi standard BO expose BAdI definition — **đây là cách đơn giản nhất**, không cần BDEF extension.
+When the standard BO exposes a BAdI definition — **this is the simplest approach**, no BDEF extension needed.
 
 ```abap
-" Step 1: Tìm BAdI trong ADT
-" Ctrl+Shift+A → search "BADI_*" hoặc xem documentation của standard app
-" e.g. BADI_PR_ITEM_VALIDATION cho Purchase Requisition Item
+" Step 1: Find the BAdI in ADT
+" Ctrl+Shift+A → search "BADI_*" or see the documentation of the standard app
+" e.g. <BAdI name: placeholder, look it up in the released-objects list of the app>
 
-" Step 2: Tạo BAdI Implementation
+" Step 2: Create the BAdI Implementation
 CLASS zcl_badi_pr_validation DEFINITION
   PUBLIC FINAL
   CREATE PUBLIC.
   PUBLIC SECTION.
-    INTERFACES zbadi_pr_item_validation.   " ← interface của BAdI
+    INTERFACES zbadi_pr_item_validation.   " ← the BAdI interface
 ENDCLASS.
 
 CLASS zcl_badi_pr_validation IMPLEMENTATION.
 
   METHOD zbadi_pr_item_validation~validate.
     " BAdI method parameters depend on BAdI definition
-    " Thường nhận entity data và returning failed/reported
+    " Typically receives entity data and returns failed/reported
     LOOP AT it_pr_items INTO DATA(ls_item).
       IF ls_item-ZzCustomRegion IS INITIAL.
         APPEND VALUE #(
@@ -578,18 +578,18 @@ CLASS zcl_badi_pr_validation IMPLEMENTATION.
 
 ENDCLASS.
 
-" Step 3: Register BAdI implementation trong Enhancement Spot
-" ADT → Enhancement Spot của BAdI → New Implementation → assign class above
+" Step 3: Register BAdI implementation in Enhancement Spot
+" ADT → Enhancement Spot of the BAdI → New Implementation → assign the class above
 ```
 
 ---
 
-## 10. EML trong Extension — Đọc/Modify standard BO
+## 10. EML in Extension — Read/Modify standard BO
 
-Trong extension, dùng EML với **tên của standard interface BO** — không phải tên custom view.
+In an extension, use EML with the **name of the standard interface BO** — not the name of a custom view.
 
 ```abap
-" ✅ CORRECT — dùng standard BO name trong EML
+" ✅ CORRECT — use the standard BO name in EML
 READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE   " ← standard BO interface name
   ENTITY PurchaseReqItem
   FIELDS ( PurchaseRequisitionItem Plant ZzCustomRegion )
@@ -603,40 +603,40 @@ MODIFY ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
   WITH VALUE #( ( %tky = ls_item-%tky ZzCustomRegion = 'EU' ) )
   REPORTED DATA(reported).
 
-" ❌ WRONG — không dùng custom extension view name
-READ ENTITIES OF zx_i_pr_item_ext IN LOCAL MODE ...   " ← extension view, không phải BO
+" ❌ WRONG — do not use the custom extension view name
+READ ENTITIES OF zx_i_pr_item_ext IN LOCAL MODE ...   " ← extension view, not a BO
 ```
 
-### Đọc child entity của standard BO
+### Reading a child entity of a standard BO
 
 ```abap
-" Đọc Schedule Lines của PR Item (child entity của standard BO)
+" Read Schedule Lines of a PR Item (child entity of the standard BO)
 READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
   ENTITY PurchaseReqItem
-  BY \_ScheduleLine                " ← standard association name (xem BDEF)
+  BY \_ScheduleLine                " ← standard association name (see BDEF)
   FIELDS ( ScheduleLine DeliveryDate OrderQuantity )
   WITH CORRESPONDING #( keys )
   RESULT DATA(lt_schedule_lines).
 ```
 
-### EML với %tky trong extension (draft-enabled standard BO)
+### EML with %tky in an extension (draft-enabled standard BO)
 
 ```abap
-" Standard BO draft-enabled → luôn dùng %tky (không dùng %key)
+" Standard BO is draft-enabled → always use %tky (not %key)
 MODIFY ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
   ENTITY PurchaseReqItem
   UPDATE FIELDS ( ZzCustomRegion )
   WITH VALUE #( FOR key IN keys
-                ( %tky           = key-%tky   " ← %tky bao gồm %is_draft
+                ( %tky           = key-%tky   " ← %tky includes %is_draft
                   ZzCustomRegion = lv_region ) )
   REPORTED DATA(reported).
 ```
 
 ---
 
-## 11. Package Setup cho Developer Extensibility
+## 11. Package Setup for Developer Extensibility
 
-Trên On-Premise S/4HANA, cần package riêng cho extension objects:
+On On-Premise S/4HANA, a separate package is needed for extension objects:
 
 ```
 Recommended package structure:
@@ -650,26 +650,26 @@ Recommended package structure:
 ```
 
 ```
-Package properties cho extension objects:
+Package properties for extension objects:
   - Package Type: Development Package
-  - Application Component: phù hợp với standard BO (e.g. MM-PUR cho PR)
-  - Software Component: Z_CUST hoặc custom software component
+  - Application Component: matching the standard BO (e.g. MM-PUR for PR)
+  - Software Component: Z_CUST or a custom software component
 
-⚠️ KHÔNG tạo extension objects trong $TMP (local workbench) —
-   Extension objects phải transportable để đến Production.
+⚠️ Do NOT create extension objects in $TMP (local workbench) —
+   Extension objects must be transportable to reach Production.
 ```
 
 ---
 
 ## 12. Anti-Patterns
 
-### ❌ AP-EXT-01: Modify standard BDEF/CDS trực tiếp
+### ❌ AP-EXT-01: Modify standard BDEF/CDS directly
 
 ```
 " ❌ NEVER modify SAP standard objects directly
 " SE80/ADT → open I_PurchaseRequisitionTP → Add validation → WRONG
 
-" ✅ CORRECT: Tạo BDEF Extension riêng biệt
+" ✅ CORRECT: Create a separate BDEF Extension
 extension using interface I_PurchaseRequisitionTP
   implementation in class zbp_x_my_ext unique;
 extend behavior for PurchaseRequisition { ... }
@@ -677,33 +677,33 @@ extend behavior for PurchaseRequisition { ... }
 
 ---
 
-### ❌ AP-EXT-02: Extend khi standard BDEF không có `extensible`
+### ❌ AP-EXT-02: Extending when the standard BDEF has no `extensible`
 
 ```abap
-" Situation: Standard BDEF không có extensible keyword
-" ❌ WRONG — tạo BDEF extension nhưng standard BDEF không allow
+" Situation: Standard BDEF has no extensible keyword
+" ❌ WRONG — creating a BDEF extension but the standard BDEF does not allow it
 extension using interface I_SomeNonExtensibleBO ...
 extend behavior for SomeEntity {
   validation myValidation on save { create; }   " ← activation error!
 }
 
-" ✅ CORRECT — check trước khi bắt đầu (Section 3)
-" Nếu không extensible → xem xét BAdI nếu có, hoặc
-" liên hệ SAP để request extensibility enablement
+" ✅ CORRECT — check before you start (Section 3)
+" If not extensible → consider a BAdI if available, or
+" contact SAP to request extensibility enablement
 ```
 
 ---
 
-### ❌ AP-EXT-03: Dùng SELECT thay vì READ ENTITIES trong extension validation
+### ❌ AP-EXT-03: Using SELECT instead of READ ENTITIES in extension validation
 
 ```abap
-" ❌ WRONG — SELECT không thấy buffer changes
+" ❌ WRONG — SELECT does not see buffer changes
 METHOD validateCustomRegion.
   LOOP AT keys INTO DATA(ls_key).
     SELECT SINGLE zz_custom_region FROM eban
       WHERE banfn = @ls_key-PurchaseRequisition
       INTO @DATA(lv_region).
-    " ls_region có thể cũ!
+    " ls_region may be stale!
   ENDLOOP.
 ENDMETHOD.
 
@@ -714,57 +714,57 @@ METHOD validateCustomRegion.
     FIELDS ( ZzCustomRegion )
     WITH CORRESPONDING #( keys )
     RESULT DATA(lt_items).
-  " lt_items phản ánh buffer state
+  " lt_items reflects the buffer state
 ENDMETHOD.
 ```
 
 ---
 
-### ❌ AP-EXT-04: Dùng wrong BO name trong EML
+### ❌ AP-EXT-04: Using the wrong BO name in EML
 
 ```abap
-" ❌ WRONG — extension view name không phải BO transactional interface
+" ❌ WRONG — the extension view name is not the BO transactional interface
 READ ENTITIES OF zx_i_pr_item_ext ...     " ← extension view
 MODIFY ENTITIES OF z_my_ext_view ...      " ← custom view
 
-" ✅ CORRECT — dùng standard interface BO name
+" ✅ CORRECT — use the standard interface BO name
 READ ENTITIES OF i_purchasereqitemtp ...  " ← standard BO
 ```
 
 ---
 
-### ❌ AP-EXT-05: Extension objects trong $TMP package
+### ❌ AP-EXT-05: Extension objects in $TMP package
 
 ```
 " ❌ WRONG
 Package: $TMP (local workbench)
-→ Không transportable → mất sau system refresh → sẽ không có trong Production!
+→ Not transportable → lost after a system refresh → will not exist in Production!
 
 " ✅ CORRECT
 Package: ZEXT_BEH_PKG (custom development package)
-→ Transportable via CTS → available in QA và Production
+→ Transportable via CTS → available in QA and Production
 ```
 
 ---
 
-### ❌ AP-EXT-06: Thêm validation nhưng không có trong Prepare
+### ❌ AP-EXT-06: Adding a validation but not having it in Prepare
 
 ```abap
-" Situation: Standard BO là draft-enabled
+" Situation: Standard BO is draft-enabled
 
-" ❌ WRONG — validation extension khai báo nhưng Prepare của standard
-" không có extensible → validation không fire khi user nhấn Save
+" ❌ WRONG — validation extension is declared but the standard Prepare
+" is not extensible → the validation does not fire when the user presses Save
 extend behavior for PurchaseReqItem {
   validation validateCustomRegion on save { create; field ZzCustomRegion; }
 }
 " → check standard BDEF: draft determine action Prepare extensible { ... }
-" → nếu KHÔNG có extensible trong Prepare → validation không fire on save!
+" → if there is NO extensible in Prepare → the validation does not fire on save!
 
-" ✅ VERIFY: Standard BDEF Prepare có extensible không
-" draft determine action Prepare extensible {   " ← phải có extensible
+" ✅ VERIFY: Does the standard BDEF Prepare have extensible?
+" draft determine action Prepare extensible {   " ← must have extensible
 "   validation validateSomething;
 " }
-" Nếu không có → report issue / SAP Note / BAdI alternative
+" If not → report an issue / SAP Note / BAdI alternative
 ```
 
 ---
@@ -774,36 +774,36 @@ extend behavior for PurchaseReqItem {
 ```
 PRE-DEVELOPMENT:
 [ ] Fiori Apps Library → confirm extensibility type supported
-[ ] Standard BDEF: keyword "extensible" present ở header VÀ entity body
-[ ] "with validations on save" / "with determinations on modify" present nếu cần
+[ ] Standard BDEF: keyword "extensible" present in the header AND entity body
+[ ] "with validations on save" / "with determinations on modify" present if needed
 [ ] DB table enhancement category: "Can Be Enhanced"
-[ ] Environment: S/4HANA On-Prem 2022+ hoặc Cloud (ABAP 7.57+)
-[ ] Package structure: transportable packages setup, KHÔNG dùng $TMP
+[ ] Environment: S/4HANA On-Prem 2022+ or Cloud (ABAP 7.57+)
+[ ] Package structure: transportable packages set up, do NOT use $TMP
 
 DEVELOPMENT:
-[ ] Append Structure: ZZ prefix cho tất cả custom fields
-[ ] extend view entity (không phải extend view): dùng đúng syntax
-[ ] BDEF Extension: "extension using interface" (không phải "extend behavior" standalone)
-[ ] Implementation class: kế thừa cl_abap_behavior_handler
-[ ] EML dùng standard BO name (I_*TP), không phải extension view name
-[ ] READ ENTITIES IN LOCAL MODE trong validation (không SELECT từ DB)
-[ ] %tky dùng trong EML (không %key) nếu BO draft-enabled
+[ ] Append Structure: ZZ prefix for all custom fields
+[ ] extend view entity (not extend view): use the correct syntax
+[ ] BDEF Extension: "extension using interface" (not "extend behavior" standalone)
+[ ] Implementation class: inherits from cl_abap_behavior_handler
+[ ] EML uses the standard BO name (I_*TP), not the extension view name
+[ ] READ ENTITIES IN LOCAL MODE in validation (no SELECT from DB)
+[ ] %tky used in EML (not %key) if the BO is draft-enabled
 [ ] %state_area unique per validation method
-[ ] Metadata Extension: @Metadata.layer: #CUSTOMER (không #CORE)
+[ ] Metadata Extension: @Metadata.layer: #CUSTOMER (not #CORE)
 
 TESTING:
-[ ] Test từ standard Fiori app (không phải direct OData call) — qua projection
-[ ] Test CREATE + UPDATE + DELETE cho validation behavior
-[ ] Test draft: Prepare fires validation khi user nhấn Save
-[ ] Transport: extension objects nằm trong transport request đúng
-[ ] Regression: standard BO behavior không bị ảnh hưởng
+[ ] Test from the standard Fiori app (not a direct OData call) — via the projection
+[ ] Test CREATE + UPDATE + DELETE for validation behavior
+[ ] Test draft: Prepare fires validation when the user presses Save
+[ ] Transport: extension objects are in the correct transport request
+[ ] Regression: standard BO behavior is not affected
 ```
 
 ---
 
 ## 14. Sources
 
-| Source | URL | Nội dung |
+| Source | URL | Content |
 |---|---|---|
 | SAP Help — RAP Extensibility Overview | https://help.sap.com/docs/abap-cloud/abap-rap/extend | Official overview, all extension types |
 | SAP Help — BDEF Extension Syntax | https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abenbdl_define_beh_extend.htm | Extension entity behavior definition |

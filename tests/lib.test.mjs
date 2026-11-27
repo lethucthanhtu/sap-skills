@@ -17,7 +17,12 @@ import {
   relativeLinks,
   externalLinks,
 } from '../scripts/lib/lint.mjs';
-import { renderCase } from '../scripts/lib/evals.mjs';
+import {
+  renderCase,
+  renderQualityCase,
+  renderAll,
+  lintQualityCases,
+} from '../scripts/lib/evals.mjs';
 
 const goodSkill = (extra = '') => `---
 name: sap
@@ -62,6 +67,8 @@ test('frontmatter: CRLF and BOM are tolerated, missing block returns null', () =
 test('frontmatter: duplicate keys and junk lines throw with a line number', () => {
   assert.throws(() => parseFrontmatter('a: 1\na: 2'), /line 2: duplicate key/);
   assert.throws(() => parseFrontmatter('not yaml'), /line 1/);
+  assert.throws(() => parseFrontmatter('description: Use for X. Example: Y'), /contains ": "/);
+  assert.equal(parseFrontmatter('description: "Example: Y"').description, 'Example: Y');
 });
 
 test('zip: round-trips names and content, deterministic, rejects traversal', () => {
@@ -287,4 +294,52 @@ test('renderCase: positive and negative graders', () => {
   ]);
   assert.match(neg, /min: 0\n {4}max: 0\n {4}arm: both/);
   assert.match(neg, /\(\?:sap\|other\)/);
+});
+
+test('renderQualityCase: rubric, must and must-not graders', () => {
+  const y = renderQualityCase(
+    {
+      id: 'tky',
+      area: 'rap',
+      prompt: 'When to use %tky?',
+      criteria: 'PASS if X. FAIL if Y.',
+      must: ['%is_draft'],
+      mustNot: ['interchangeable'],
+    },
+    'sap',
+  );
+  assert.match(y, /name: "quality-tky"/);
+  assert.match(y, /tags: \[quality, rap\]/);
+  assert.match(y, /type: llm\n {4}weight: 3/);
+  assert.match(y, /name: must-1\n(?: {4}.*\n)*? {4}pattern: "%is_draft"/);
+  assert.match(y, /name: must-not-1\n(?: {4}.*\n)*? {4}match: not_contains/);
+  assert.doesNotMatch(y, /arm: with-only/);
+});
+
+test('renderAll: writes trigger and quality case paths', () => {
+  const files = renderAll(
+    [{ id: 'a', prompt: 'ABAP question', expect: 'sap' }],
+    ['sap'],
+    [{ id: 'b', area: 'cds', prompt: 'CDS question here', criteria: 'PASS a FAIL b' }],
+  );
+  assert.deepEqual([...files.keys()], ['evals/triggers/a/case.yaml', 'evals/quality/b/case.yaml']);
+});
+
+test('lintQualityCases: catches bad ids, missing rubric and bad regex', () => {
+  const ok = { id: 'ok', area: 'rap', prompt: 'A long enough prompt', criteria: 'PASS x FAIL y' };
+  assert.deepEqual(lintQualityCases([ok]), []);
+  assert.deepEqual(lintQualityCases([]), ['evals/quality.json: must be a non-empty array']);
+  const errs = lintQualityCases([
+    ok,
+    { ...ok },
+    { ...ok, id: 'Bad Id' },
+    { ...ok, id: 'nocrit', criteria: 'looks fine' },
+    { ...ok, id: 'regex', must: ['('] },
+    { ...ok, id: 'noarea', area: '' },
+  ]);
+  assert.ok(errs.some((e) => /duplicate id "ok"/.test(e)));
+  assert.ok(errs.some((e) => /bad id "Bad Id"/.test(e)));
+  assert.ok(errs.some((e) => /nocrit criteria must state PASS and FAIL/.test(e)));
+  assert.ok(errs.some((e) => /regex bad regex/.test(e)));
+  assert.ok(errs.some((e) => /noarea needs an area tag/.test(e)));
 });

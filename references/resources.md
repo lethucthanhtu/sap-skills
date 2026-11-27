@@ -96,7 +96,7 @@ Last verified: 2025
 | RAP FAQ | https://community.sap.com/t5/application-development-blog-posts/faq-abap-restful-application-programming-model-rap/ba-p/13411696 |
 | RAP Workshops (GitHub samples) | https://github.com/SAP-samples/abap-platform-rap-workshops |
 | SFlight RAP Reference Scenario | https://github.com/SAP-samples/abap-platform-refscen-flight |
-| RAP Tutorial (Developer Center) | https://developers.sap.com/group.abap-env-restful-managed.html |
+| RAP Tutorial (Developer Center) | https://developers.sap.com/mission.sap-fiori-abap-rap100.html |
 
 ### ABAP Cloud & Clean Core
 
@@ -160,24 +160,24 @@ Last verified: 2025
 | CAP Documentation (capire) | https://cap.cloud.sap/docs/ |
 | CAP Getting Started | https://cap.cloud.sap/docs/get-started/ |
 | CAP Node.js Service SDK | https://cap.cloud.sap/docs/node.js/ |
-| CAP Node.js — Remote Services | https://cap.cloud.sap/docs/guides/using-services |
+| CAP Node.js — Remote Services | https://cap.cloud.sap/docs/guides/services/consuming-services |
 | CAP Node.js — Error Handling | https://cap.cloud.sap/docs/node.js/core-services#error-handling |
 | CAP CDS Language Reference | https://cap.cloud.sap/docs/cds/ |
 | CAP CDS Annotations | https://cap.cloud.sap/docs/cds/annotations |
 | CAP Security (XSUAA, IAS) | https://cap.cloud.sap/docs/guides/security/ |
-| CAP Hybrid Testing | https://cap.cloud.sap/docs/advanced/hybrid-testing |
-| CAP MTA Deployment | https://cap.cloud.sap/docs/guides/deployment/to-cf |
+| CAP Hybrid Testing | https://cap.cloud.sap/docs/tools/cds-bind |
+| CAP MTA Deployment | https://cap.cloud.sap/docs/guides/deploy/to-cf |
 | CAP What's New | https://cap.cloud.sap/docs/releases/ |
 
 ### CAP + SAP OData Integration (Your Workflow)
 
 | Resource | URL |
 |---|---|
-| Consuming SAP S/4HANA Services in CAP | https://cap.cloud.sap/docs/guides/using-services#external-service-api |
-| Importing OData V2/V4 (cds import) | https://cap.cloud.sap/docs/guides/using-services#cds-import |
-| BTP Destination Service with CAP | https://cap.cloud.sap/docs/guides/using-services#destinations |
-| Hybrid Mode (local + remote) | https://cap.cloud.sap/docs/advanced/hybrid-testing |
-| CAP Fiori Elements annotations | https://cap.cloud.sap/docs/advanced/fiori |
+| Consuming SAP S/4HANA Services in CAP | https://cap.cloud.sap/docs/guides/services/consuming-services |
+| Importing OData V2/V4 (cds import) | https://cap.cloud.sap/docs/guides/services/consuming-services |
+| BTP Destination Service with CAP | https://cap.cloud.sap/docs/guides/services/consuming-services#destinations |
+| Hybrid Mode (local + remote) | https://cap.cloud.sap/docs/tools/cds-bind |
+| CAP Fiori Elements annotations | https://cap.cloud.sap/docs/guides/uis/fiori |
 | req.error / req.reject patterns | https://cap.cloud.sap/docs/node.js/core-services#req-error |
 
 ### CAP GitHub Samples
@@ -188,7 +188,7 @@ Last verified: 2025
 | SFlight — CAP + Fiori Elements sample | https://github.com/SAP-samples/cap-sflight |
 | CAP BTP Developer's Guide | https://github.com/SAP-samples/btp-developer-guide-cap |
 | CAP Local Dev Workshop (2025) | https://github.com/SAP-samples/cap-local-development-workshop |
-| CAP + SAPUI5 TypeScript fullstack | https://github.com/SAP-samples/cloud-cap-fullstack-ts |
+| CAP + SAPUI5 TypeScript fullstack | https://github.com/SAP-samples/btp-full-stack-typescript-app |
 | CAP Node.js JS Basics | https://github.com/SAP-samples/cloud-cap-with-javascript-basics |
 | CAP Audit Logging plugin | https://github.com/cap-js/audit-logging |
 | CAP Notifications plugin | https://github.com/cap-js/notifications |
@@ -208,7 +208,7 @@ Last verified: 2025
 | Fiori Launchpad | https://help.sap.com/docs/SAP_FIORI_LAUNCHPAD |
 | Fiori Apps Reference Library | https://fioriappslibrary.hana.ondemand.com/sap/fix/externalViewer/ |
 | Fiori Apps Library (FLP URL lookup) | https://pr.alm.me.sap.com/launchpad#FALApp-display&/apps |
-| openSAP — Fiori Elements course | https://open.sap.com/courses/fiori-elements |
+| SAP Learning — Developing and Extending SAP Fiori Elements Apps (former openSAP course) | https://learning.sap.com/courses/developing-and-extending-sap-fiori-elements-apps |
 | Fiori Tools Samples (GitHub) | https://github.com/SAP-samples/fiori-tools-samples |
 
 ---
@@ -405,7 +405,7 @@ SAP Tables (alternative):
 |---|---|---|
 | ADT (ABAP Dev Tools for Eclipse) | https://tools.hana.ondemand.com/#abap | Primary IDE for ABAP/RAP/CDS |
 | SAP Business Application Studio | https://help.sap.com/docs/bas | Cloud IDE for CAP, Fiori, BTP |
-| VS Code + CDS extension | https://cap.cloud.sap/docs/get-started/tools | CAP development in VS Code |
+| VS Code + CDS extension | https://cap.cloud.sap/docs/tools/ | CAP development in VS Code |
 | abapGit | https://abapgit.org | Git for ABAP |
 | abaplint | https://github.com/abaplint/abaplint | ABAP static analysis |
 | SAP Fiori Tools (VS Code ext) | https://marketplace.visualstudio.com/items?itemName=SAPSE.sap-ux-fiori-tools-extension-pack | Fiori app generator |

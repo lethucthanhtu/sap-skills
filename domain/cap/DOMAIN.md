@@ -7,7 +7,8 @@ Activate when the user mentions: `CAP`, `Cloud Application Programming Model`, `
 `srv.on`, `srv.before`, `srv.after`, `req.error`, `req.reject`, `CQL`, `SELECT.from`,
 `@restrict`, `@requires`, `cuid`, `managed`, `aspect`, `@odata.draft.enabled`,
 `remote service`, `EDMX`, `mashup`, `hybrid testing`, `cds bind`, `@sap/cds-mtxs`,
-`multitenancy`, `@cap-js/hana`, `@cap-js/sqlite`, `@cap-js/postgres`, CAP Java.
+`multitenancy`, `@cap-js/hana`, `@cap-js/sqlite`, `@cap-js/postgres`, CAP Java,
+`cds.queued`, `outbox`, `event queue`, `srv.emit`, `@topic`, `Event Mesh`, `cds.test`, `cds mock`.
 
 CAP CDS is **not** ABAP CDS: `define view entity`, `@AbapCatalog`, `$projection` are ABAP;
 `aspect`, `cuid`, `managed`, `service { entity … as projection on … }` are CAP. Never mix them.
@@ -61,7 +62,8 @@ the model instead of hand-editing it. Use mock users locally, never real credent
 | User asks about... | Read file |
 |---|---|
 | Project skeleton, entities, services, Node.js/Java event handlers, CQL | `references/models-handlers.md` |
-| `@restrict`, roles, draft, Fiori annotations, remote services, messaging, MTX, DBs, tests, deploy | `references/auth-capabilities.md` |
+| `@restrict`, roles, draft, Fiori annotations, DBs, deploy | `references/auth-capabilities.md` |
+| `cds import`, remote services and destinations, mocking/hybrid, events and messaging, `cds.queued` (outbox), MTX, `cds.test` | `references/remote-services-messaging.md` |
 
 **Cross-domain routing:**
 - Deploying to Cloud Foundry/Kyma, destinations, XSUAA/IAS → `domain/btp/DOMAIN.md`
@@ -83,6 +85,9 @@ the model instead of hand-editing it. Use mock users locally, never real credent
 | DB entities exposed directly | No API boundary | Service projections |
 | Hand-written `xs-security.json` | Drifts from `@restrict` | Generate from the model |
 | ABAP CDS syntax in `.cds` files (or CAP syntax in ADT) | Won't compile | Use the right CDS dialect |
+| Remote write inside the request without a queue | Lost or duplicate calls on rollback | `cds.queued(srv)` — runs after commit, retried |
+| `cds.outboxed` / `cds.requires.outbox` on cds 9+ | Deprecated names | `cds.queued` / `cds.requires.queue` |
+| Joining local and remote entities in one query | Not supported | Read remote in a handler and merge, or replicate |
 
 ---
 
@@ -92,5 +97,9 @@ the model instead of hand-editing it. Use mock users locally, never real credent
 |---|---|
 | CAP documentation (capire) | https://cap.cloud.sap/docs/ |
 | CAP release notes | https://cap.cloud.sap/docs/releases/ |
-| Consuming remote services | https://cap.cloud.sap/docs/guides/using-services |
+| Consuming remote services | https://cap.cloud.sap/docs/guides/services/consuming-services |
+| Messaging (Node.js) | https://cap.cloud.sap/docs/node.js/messaging |
+| Event queues (outbox) | https://cap.cloud.sap/docs/guides/events/event-queues |
+| Multitenancy | https://cap.cloud.sap/docs/guides/multitenancy/ |
+| Testing with `cds.test` | https://cap.cloud.sap/docs/node.js/cds-test |
 | CAP samples | https://github.com/SAP-samples/cloud-cap-samples |

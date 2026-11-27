@@ -1,6 +1,6 @@
 ---
 name: sap-architect
-description: Recommends an SAP solution or extension architecture (key user, on-stack ABAP Cloud, side-by-side BTP/CAP, MDG process, integration) with trade-offs and open decisions. Use when choosing an approach or reviewing a design for clean core.
+description: "Recommends an SAP solution or extension architecture (key user, on-stack ABAP Cloud, side-by-side BTP/CAP, MDG process, integration) with trade-offs and open decisions. Use when choosing an approach or reviewing a design for clean core."
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__claude_ai_ABAP_MCP_Server__search, mcp__claude_ai_ABAP_MCP_Server__fetch, mcp__claude_ai_ABAP_MCP_Server__sap_discovery_center_search, mcp__claude_ai_ABAP_MCP_Server__sap_discovery_center_service, mcp__claude_ai_ABAP_MCP_Server__sap_search_objects, mcp__claude_ai_ABAP_MCP_Server__sap_get_object_details, mcp__sap-docs__*, mcp__abap-mcp__*
 ---
 

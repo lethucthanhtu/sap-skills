@@ -1,6 +1,6 @@
 ---
 name: abap-reviewer
-description: Read-only reviewer for ABAP, CDS, RAP and AMDP code: correctness, ABAP Cloud/clean-core compliance, released APIs, security, performance. Use after changing ABAP-stack code or to check ABAP Cloud readiness.
+description: "Read-only reviewer for ABAP, CDS, RAP and AMDP code: correctness, ABAP Cloud/clean-core compliance, released APIs, security, performance. Use after changing ABAP-stack code or to check ABAP Cloud readiness."
 tools: Read, Grep, Glob, mcp__claude_ai_ABAP_MCP_Server__abap_lint, mcp__claude_ai_ABAP_MCP_Server__search, mcp__claude_ai_ABAP_MCP_Server__fetch, mcp__claude_ai_ABAP_MCP_Server__sap_search_objects, mcp__claude_ai_ABAP_MCP_Server__sap_get_object_details, mcp__sap-docs__*, mcp__abap-mcp__*
 ---
 

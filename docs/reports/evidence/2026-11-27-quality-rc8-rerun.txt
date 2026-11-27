@@ -1,0 +1,24 @@
+Ablation: 2 arms × 1 case (4 runs)
+  quality-transport-rc8: mocked: plugin_sap_sap-docs[not started: no mock]
+  quality-transport-rc8 run 1/2 [with]: score 1.00  $0.35
+    ✓ skill-fired [with-only, not scored]: Skill called 1x (expected 1..∞)
+    ✓ rubric (weight 3): judge votes: PASS PASS PASS
+    ✓ must-1 (weight 1): matched STMS|SE09|SE10|log
+  quality-transport-rc8 run 2/2 [with]: score 1.00  $0.26
+    ✓ skill-fired [with-only, not scored]: Skill called 1x (expected 1..∞)
+    ✓ rubric (weight 3): judge votes: PASS PASS PASS
+    ✓ must-1 (weight 1): matched STMS|SE09|SE10|log
+  quality-transport-rc8 run 1/2 [without]: score 1.00  $0.11
+    ✓ rubric (weight 3): judge votes: PASS PASS PASS
+    ✓ must-1 (weight 1): matched STMS|SE09|SE10|log
+  quality-transport-rc8 run 2/2 [without]: score 1.00  $0.10
+    ✓ rubric (weight 3): judge votes: PASS PASS PASS
+    ✓ must-1 (weight 1): matched STMS|SE09|SE10|log
+✓ quality-transport-rc8  with 1.00  without 1.00  Δ 0.00  (4 runs)  $0.82
+
+CASE                   WITH  W/OUT Δ      RUNS COST    NOTES
+quality-transport-rc8  1.00  1.00  0.00   4    $0.82   
+
+1 case(s) · mean Δ 0.00 · 187s · $0.82
+Report: <repo>\evals\results\2026-11-26T19-23-28-217Z\report.html
+EXIT 0

@@ -120,6 +120,81 @@
     "prompt": "Làm sao để tạo action trong RAP BDEF trên S/4HANA 2022?"
   },
   {
+    "id": "basis-transport-rc8",
+    "prompt": "Our transport import into QAS ended with return code 8 in STMS. How do I find which object failed?",
+    "expect": "sap"
+  },
+  {
+    "id": "basis-su53",
+    "prompt": "A user gets an authorization error in VA01. How do I analyse it with SU53 and the authorization trace and fix the role in PFCG?",
+    "expect": "sap"
+  },
+  {
+    "id": "basis-st22-dump",
+    "prompt": "We get a TIME_OUT short dump in ST22 for a custom report every night in SM37. How do I analyse it?",
+    "expect": "sap"
+  },
+  {
+    "id": "functional-acdoca",
+    "prompt": "Which table replaces BSEG and the FI index tables in S/4HANA, and how do I read journal entries in custom code?",
+    "expect": "sap"
+  },
+  {
+    "id": "functional-pricing",
+    "prompt": "Our ECC code reads KONV for billing conditions. What is the S/4HANA replacement table?",
+    "expect": "sap"
+  },
+  {
+    "id": "s4-migration-sum",
+    "prompt": "What is the difference between a brownfield system conversion and a greenfield new implementation for moving ECC to S/4HANA?",
+    "expect": "sap"
+  },
+  {
+    "id": "s4-custom-code",
+    "prompt": "How do I run custom code migration checks for our Z programs before converting ECC to S/4HANA 2023?",
+    "expect": "sap"
+  },
+  {
+    "id": "analytics-query",
+    "prompt": "How do I build an analytical query CDS view with a cube and dimensions for embedded analytics in S/4HANA?",
+    "expect": "sap"
+  },
+  {
+    "id": "analytics-datasphere",
+    "prompt": "Should we extract S/4HANA data into SAP Datasphere via ODP or use replication flows?",
+    "expect": "sap"
+  },
+  {
+    "id": "classic-alv",
+    "prompt": "Write a classic ALV report with CL_SALV_TABLE and a selection screen on ECC 6.0.",
+    "expect": "sap"
+  },
+  {
+    "id": "classic-bdc",
+    "prompt": "How do I write a BDC session program with CALL TRANSACTION to mass-update vendor master data?",
+    "expect": "sap"
+  },
+  {
+    "id": "classic-smartforms",
+    "prompt": "Our Smart Form for invoices needs a new field. How do I pass it from the print program?",
+    "expect": "sap"
+  },
+  {
+    "id": "cpi-groovy",
+    "prompt": "Write a Groovy script for SAP Cloud Integration that reads a header and sets a property on the message.",
+    "expect": "sap"
+  },
+  {
+    "id": "cpi-idoc-51",
+    "prompt": "An inbound ORDERS05 IDoc is in status 51. How do I find the error and reprocess it?",
+    "expect": "sap"
+  },
+  {
+    "id": "apim-policy",
+    "prompt": "How do I add a spike arrest and API key verification to an API proxy in SAP API Management?",
+    "expect": "sap"
+  },
+  {
     "id": "neg-python-sort",
     "expect": null,
     "prompt": "Write a Python function that sorts a list of dictionaries by two keys."
@@ -153,5 +228,15 @@
     "id": "neg-salesforce-apex",
     "expect": null,
     "prompt": "Write an Apex trigger in Salesforce that updates the account rating when an opportunity closes."
+  },
+  {
+    "id": "neg-mulesoft",
+    "prompt": "Write a DataWeave 2.0 transformation in MuleSoft that maps a JSON order array to CSV.",
+    "expect": null
+  },
+  {
+    "id": "neg-k8s-cronjob",
+    "prompt": "How do I schedule a nightly Kubernetes CronJob that runs a Python container and keeps the last 3 job histories?",
+    "expect": null
   }
 ]

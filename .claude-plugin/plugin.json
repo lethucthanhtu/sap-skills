@@ -1,7 +1,7 @@
 {
   "name": "sap",
   "version": "0.1.0",
-  "description": "Environment-aware SAP development and research: one sap skill routing to 11 domains (ABAP / ABAP Cloud, CDS, RAP, OData, clean core, MDG, BTP, Fiori/SAPUI5, CAP, HANA/SQLScript, Integration Suite), plus sap-researcher, abap-reviewer and sap-architect subagents and a /sap:research command.",
+  "description": "Environment-aware SAP development, operations and research: one sap skill routing to 16 domains (ABAP / ABAP Cloud, classic ABAP, CDS, RAP, OData, clean core, S/4HANA migration, functional FI/CO/SD/MM, Basis and operations, analytics, MDG, BTP, Fiori/SAPUI5, CAP, HANA/SQLScript, Integration Suite), plus sap-researcher, abap-reviewer and sap-architect subagents, a /sap:research command and the sap-docs MCP server.",
   "author": {
     "name": "Le Thuc Thanh Tu",
     "url": "https://github.com/lethucthanhtu"
@@ -23,6 +23,12 @@
     "ui5",
     "cap",
     "hana",
-    "integration-suite"
+    "integration-suite",
+    "basis",
+    "s4hana-migration",
+    "integration",
+    "analytics",
+    "datasphere",
+    "mcp"
   ]
 }

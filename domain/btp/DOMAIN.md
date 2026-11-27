@@ -7,7 +7,9 @@ Activate when the user mentions: `BTP`, `Business Technology Platform`, `global 
 `Steampunk`, `destination`, `Cloud Connector`, `principal propagation`, `XSUAA`,
 `xs-security.json`, `role collection`, `IAS`, `AMS`, `approuter`, `xs-app.json`, `MTA`,
 `mta.yaml`, `mbt build`, `HTML5 repository`, `Work Zone`, `Event Mesh`, `Discovery Center`,
-`btp CLI`, `Terraform provider for SAP BTP`, `communication arrangement`.
+`btp CLI`, `Terraform provider for SAP BTP`, `communication arrangement`,
+`communication scenario`, `application job`, `cl_bali_log`, `application log`, `gCTS`,
+`software component`, `abapEnvironmentCreateSystem`.
 
 ---
 
@@ -48,12 +50,15 @@ CI/CD). Federate users through IAS to the corporate IdP.
 | Account model, entitlements, trust, CLI/Terraform, CF vs Kyma vs ABAP Env | `references/account-runtimes.md` |
 | Destinations, Cloud Connector, communication arrangements, XSUAA/IAS/AMS, approuter | `references/connectivity-security.md` |
 | MTA, HTML5 repo, Work Zone, CI/CD, transport, logging, Integration Suite, events | `references/deploy-integration.md` |
+| ABAP Environment: provisioning, communication arrangements in code, application jobs, application logs, IAM apps, software components / gCTS | `references/abap-environment.md` |
 
 **Cross-domain routing:**
 - CAP apps on BTP → `domain/cap/DOMAIN.md`
 - UI deployment and launchpad → `domain/fiori-sapui5/DOMAIN.md`
 - iFlows, API Management → `domain/integration-suite/DOMAIN.md`
 - Extension style decision (key user vs on-stack vs side-by-side) → `domain/clean-core/DOMAIN.md`
+- ABAP Cloud language rules and released APIs → `domain/clean-core/references/released-classes.md`
+- RAP business objects on the ABAP Environment → `domain/rap/DOMAIN.md`
 
 ---
 
@@ -67,6 +72,9 @@ CI/CD). Federate users through IAS to the corporate IdP.
 | "Service X exists everywhere" | Region/plan specific | Check Discovery Center |
 | Classic ABAP planned on BTP ABAP Environment | Not supported | ABAP Cloud, or keep it on-stack |
 | Hand-maintained `xs-security.json` drifting from CAP `@restrict` | Wrong authorizations | Regenerate (`cds add xsuaa` / `cds compile --to xsuaa`) |
+| Hard-coded URL/user in ABAP Environment HTTP calls | Secret in code, breaks per system | Communication scenario + arrangement, `cl_http_destination_provider=>create_by_comm_arrangement` |
+| `SM37`-style thinking for ABAP Environment background work | Not available | Application job catalog + template (`IF_APJ_*`), `cl_bali_log` for logs |
+| Same software component developed in several dev systems | Conflicting changes | One dev system per component; transport via gCTS / *Manage Software Components* |
 
 ---
 
@@ -79,3 +87,5 @@ CI/CD). Federate users through IAS to the corporate IdP.
 | Connectivity (destinations, Cloud Connector) | https://help.sap.com/docs/connectivity |
 | SAP Discovery Center | https://discovery-center.cloud.sap/ |
 | SAP Business Accelerator Hub | https://api.sap.com |
+| Piper step `abapEnvironmentCreateSystem` | https://www.project-piper.io/steps/abapEnvironmentCreateSystem/ |
+| Application jobs sample (ABAP Environment) | https://github.com/SAP-samples/abap-platform-application-jobs |

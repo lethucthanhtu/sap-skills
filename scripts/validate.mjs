@@ -29,7 +29,7 @@ import {
   externalLinks,
   estimateTokens,
 } from './lib/lint.mjs';
-import { renderAll } from './lib/evals.mjs';
+import { renderAll, lintQualityCases } from './lib/evals.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const online = process.argv.includes('--online');
@@ -102,13 +102,17 @@ if (existsSync(join(root, 'evals/triggers.json'))) {
   const cases = JSON.parse(read('evals/triggers.json'));
   const invocable = skills.filter((s) => s.modelInvocable).map((s) => s.dir);
   errors.push(...lintTriggerCases({ cases, skillNames: invocable }));
-  const expected = renderAll(cases, invocable);
+  const quality = existsSync(join(root, 'evals/quality.json'))
+    ? JSON.parse(read('evals/quality.json'))
+    : [];
+  if (quality.length) errors.push(...lintQualityCases(quality));
+  const expected = renderAll(cases, invocable, quality);
   for (const [p, content] of expected) {
     const actual = existsSync(join(root, p)) ? read(p).replace(/\r\n/g, '\n') : null;
     if (actual !== content) errors.push(`${p}: out of date — run \`npm run evals:gen\``);
   }
-  for (const p of files.filter((f) => /^evals\/triggers\/[^/]+\/case\.yaml$/.test(f))) {
-    if (!expected.has(p)) errors.push(`${p}: stale case with no entry in evals/triggers.json`);
+  for (const p of files.filter((f) => /^evals\/(?:triggers|quality)\/[^/]+\/case\.yaml$/.test(f))) {
+    if (!expected.has(p)) errors.push(`${p}: stale case with no entry in its evals/*.json source`);
   }
 } else errors.push('evals/triggers.json is missing');
 
@@ -141,8 +145,11 @@ for (const f of textFiles) {
 
 // 6. Optional online link check.
 if (online) {
-  const skipHost = /(?:^|\.)(?:example\.com|localhost)$|<|\{/;
-  const list = [...urls.keys()].filter((u) => !skipHost.test(new URL(u).hostname + u));
+  const skipHost = /(?:^|\.)(?:example\.com|localhost)$/;
+  const placeholder = /[<{[]/;
+  const list = [...urls.keys()].filter(
+    (u) => URL.canParse(u) && !placeholder.test(u) && !skipHost.test(new URL(u).hostname),
+  );
   const results = await Promise.all(
     list.map(async (u) => {
       try {

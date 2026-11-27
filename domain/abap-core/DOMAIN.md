@@ -2,7 +2,7 @@
 
 ## When to Read This File
 
-Kích hoạt khi user đề cập đến bất kỳ từ khóa nào sau:
+Activate when the user mentions any of the following keywords:
 
 **Language & Syntax:** `ABAP`, `class`, `interface`, `method`, `DATA`, `TYPES`, `CONSTANTS`,
 `FIELD-SYMBOL`, `ASSIGN`, `CAST`, `inline declaration`, `VALUE #`, `COND #`, `SWITCH #`,
@@ -10,7 +10,7 @@ Kích hoạt khi user đề cập đến bất kỳ từ khóa nào sau:
 `string template`, `constructor expression`, `NEW`, `REF #`, `table expression`
 
 **SQL:** `SELECT`, `Open SQL`, `ABAP SQL`, `FOR ALL ENTRIES`, `CTE`, `WITH ... AS`,
-`UNION`, `JOIN`, `GROUP BY`, `HAVING`, `OFFSET`, `FETCH NEXT`, `INTO @DATA`
+`UNION`, `JOIN`, `GROUP BY`, `HAVING`, `OFFSET`, `UP TO n ROWS`, `INTO @DATA`
 
 **Error Handling:** `exception`, `cx_`, `cx_root`, `cx_static_check`, `cx_dynamic_check`,
 `cx_no_check`, `RAISE EXCEPTION`, `TRY CATCH`, `CLEANUP`, `RESUMABLE`, `RAISE SHORTDUMP`
@@ -29,98 +29,98 @@ Kích hoạt khi user đề cập đến bất kỳ từ khóa nào sau:
 
 ---
 
-## MANDATORY Rules cho Tất Cả ABAP Core Responses
+## MANDATORY Rules for All ABAP Core Responses
 
-### Rule R1 — Environment Check Bắt Buộc
+### Rule R1 — Mandatory Environment Check
 
-Trước khi viết bất kỳ code nào, xác định môi trường:
+Before writing any code, identify the environment:
 
 ```
 ECC (≤ ABAP 7.52):
-  ✅ Classic ABAP syntax đầy đủ
+  ✅ Full classic ABAP syntax
   ✅ WRITE, SUBMIT, CALL TRANSACTION, AUTHORITY-CHECK
   ✅ Unreleased Function Modules
   ⚠️ INTO @DATA(...), @host escaping: from 7.40 SP08 — check SY-SAPRL / SP level
   ⚠️ CTE (WITH ... AS): from 7.51 — window expressions (OVER): from 7.54 (not on ECC)
-  ⚠️ cl_abap_testdouble: from 7.40 SP09 — older systems need hand-written test doubles
+  ⚠️ cl_abap_testdouble: from 7.40 SP09 (verify) — older systems need hand-written test doubles
 
 S/4HANA On-Premise 2020/21 (ABAP 7.54/7.56):
-  ✅ Modern ABAP syntax đầy đủ (inline, VALUE, COND, REDUCE, FILTER)
+  ✅ Full modern ABAP syntax (inline, VALUE, COND, REDUCE, FILTER)
   ✅ CTE, Window functions, INTO @DATA
-  ✅ cl_abap_testdouble, EML Test Doubles (từ 7.56)
-  ✅ Classic + Cloud syntax đều được
-  ⚠️ ABAP Cloud restrictions chưa bắt buộc nhưng recommended
+  ✅ cl_abap_testdouble, EML Test Doubles (from 7.56, verify)
+  ✅ Both classic and Cloud syntax are allowed
+  ⚠️ ABAP Cloud restrictions are not mandatory but recommended
 
 S/4HANA Cloud Public / BTP Steampunk:
   ✅ Modern ABAP syntax
-  ✅ Released APIs (C1 contract) chỉ
-  ✅ ABAP SQL với @host variables bắt buộc
-  ❌ COMMIT WORK, ROLLBACK WORK → dùng COMMIT ENTITIES
+  ✅ Released APIs (C1 contract) only
+  ✅ ABAP SQL with @host variables is mandatory
+  ❌ COMMIT WORK, ROLLBACK WORK → use COMMIT ENTITIES
   ❌ WRITE, SUBMIT, CALL TRANSACTION, CALL SCREEN
   ✅ AUTHORITY-CHECK OBJECT — allowed, with released/own auth objects (IAM app + business role grant them)
   ❌ SELECT * → ATC warning/error
   ❌ Unreleased FM/class
-  ❌ Classic BAdI (SE18/SE19) → dùng Kernel BAdI với C1 release
-  ❌ Direct DB INSERT/UPDATE/DELETE (ngoài RAP save sequence)
+  ❌ Classic BAdI (SE18/SE19) → use Kernel BAdI with C1 release
+  ❌ Direct DB INSERT/UPDATE/DELETE (outside the RAP save sequence)
   ❌ OPEN DATASET (file I/O)
 ```
 
-Nếu user không nói rõ môi trường → **hỏi ngay** trước khi trả lời.
+If the user does not state the environment → **ask immediately** before answering.
 
 ---
 
 ### Rule R2 — Clean ABAP First
 
-Áp dụng Clean ABAP principles mặc định trong mọi code example:
+Apply Clean ABAP principles by default in every code example:
 
 ```
-Naming (không phụ thuộc môi trường):
+Naming (independent of environment):
   ✅ Classes:   ZCL_ORDER_PROCESSOR (not ZCL_HELPER, ZCL_UTIL, ZCL_MANAGER)
   ✅ Methods:   get_travel( ), create_booking( ), validate_dates( )
   ✅ Variables: travel_id, travels, booking (not lv_travel_id, lt_tab, ls_struct)
-  ⚠️ Exception: prefix lv_/lt_/ls_ vẫn phổ biến ở ECC/On-Prem — chấp nhận nếu codebase đang dùng
+  ⚠️ Exception: the lv_/lt_/ls_ prefixes are still common on ECC/On-Prem — acceptable if the codebase already uses them
   ✅ Constants: MAX_TRAVEL_COUNT, STATUS_OPEN (ALL_CAPS SNAKE_CASE)
   ✅ Interfaces: ZIF_TRAVEL_PROCESSOR (not ZIF_INTF)
 
 Methods:
-  ✅ Single responsibility — 1 method làm 1 việc
-  ✅ Max ~20 ABAP statements per method (guideline từ Clean ABAP)
-  ✅ RETURNING cho 1 output thay EXPORTING khi có thể
-  ✅ Tránh CHANGING nếu không thực sự cần mutate
+  ✅ Single responsibility — one method does one thing
+  ✅ Max ~20 ABAP statements per method (guideline from Clean ABAP)
+  ✅ RETURNING for a single output instead of EXPORTING when possible
+  ✅ Avoid CHANGING unless the parameter really needs to be mutated
 
 Booleans:
   ✅ abap_true / abap_false (not 'X' / ' ')
   ✅ IF lv_flag = abap_true (not IF lv_flag = 'X')
-  ✅ XSDBOOL( condition ) để convert condition → boolean
+  ✅ XSDBOOL( condition ) to convert a condition → boolean
 
 Comments:
-  ✅ Comment = "tại sao" (why), không phải "cái gì" (what)
-  ❌ Tránh commented-out code
-  ❌ Tránh comment giải thích code rõ ràng (self-documenting code)
+  ✅ A comment explains "why", not "what"
+  ❌ Avoid commented-out code
+  ❌ Avoid comments that explain obvious code (self-documenting code)
 ```
 
 ---
 
 ### Rule R3 — ABAP SQL Pushdown
 
-Trước khi viết bất kỳ SELECT nào, kiểm tra:
+Before writing any SELECT, check:
 
 ```
-1. SELECT * có không? → Thay bằng SELECT field1, field2, ...
-2. SELECT nằm trong LOOP không? → N+1 problem → dùng FAE hoặc JOIN
-3. FOR ALL ENTRIES IN có kiểm tra IS NOT INITIAL không? → Bắt buộc!
-4. Có thể dùng CTE (WITH...AS) để đơn giản hóa subquery phức tạp không?
-5. ORDER BY trên non-indexed field với data lớn không? → Thêm secondary index
-6. Có thể đẩy logic xuống HANA bằng CASE/COALESCE trong SELECT không?
+1. Is there a SELECT *? → Replace with SELECT field1, field2, ...
+2. Is the SELECT inside a LOOP? → N+1 problem → use FAE or JOIN
+3. Does FOR ALL ENTRIES IN check IS NOT INITIAL? → Mandatory!
+4. Can a CTE (WITH...AS) simplify a complex subquery?
+5. ORDER BY on a non-indexed field with large data? → Add a secondary index
+6. Can logic be pushed down to HANA with CASE/COALESCE in the SELECT?
 ```
 
-Pattern ưu tiên (từ tốt → kém):
+Preferred patterns (best → worst):
 ```
-1. JOIN trực tiếp trong SELECT (tốt nhất — 1 roundtrip)
-2. FOR ALL ENTRIES IN (tốt cho lookup table lớn)
-3. CTE WITH...AS (tốt cho phân tích dữ liệu phức tạp)
-4. Subquery (cẩn thận với correlated subquery)
-5. LOOP AT + SELECT SINGLE (tránh — N+1 problem)
+1. Direct JOIN in the SELECT (best — 1 roundtrip)
+2. FOR ALL ENTRIES IN (good for large lookup tables)
+3. CTE WITH...AS (good for complex data analysis)
+4. Subquery (be careful with correlated subqueries)
+5. LOOP AT + SELECT SINGLE (avoid — N+1 problem)
 ```
 
 ---
@@ -129,48 +129,48 @@ Pattern ưu tiên (từ tốt → kém):
 
 ```
 Hierarchy rule:
-  cx_static_check  → recoverable error, caller BẮT BUỘC handle (declare RAISING)
-  cx_dynamic_check → programming error, RAISING optional (caller nên handle)
-  cx_no_check      → fatal system error, KHÔNG declare trong RAISING
+  cx_static_check  → recoverable error, caller MUST handle (declare RAISING)
+  cx_dynamic_check → programming error, RAISING optional (caller should handle)
+  cx_no_check      → fatal system error, do NOT declare in RAISING
 
 Custom exception rule (Z_ prefix):
   ZCX_BUSINESS_ERROR  → business rule violation (inherits cx_static_check)
   ZCX_VALIDATION_ERROR → input validation fail (inherits cx_static_check)
   ZCX_TECHNICAL_ERROR  → technical/system error (inherits cx_dynamic_check)
 
-Pattern bắt buộc:
-  ✅ RAISE EXCEPTION TYPE zcx_my_error (không bao giờ dùng cx_root trực tiếp)
-  ✅ TRY...CATCH cx_specific (catch specific trước, parent sau)
-  ✅ CATCH cx_root chỉ dùng ở boundary (top-level handler)
-  ❌ CATCH cx_root rồi bỏ qua (empty CATCH block)
-  ❌ RAISE EXCEPTION TYPE cx_root trực tiếp
+Mandatory pattern:
+  ✅ RAISE EXCEPTION TYPE zcx_my_error (never use cx_root directly)
+  ✅ TRY...CATCH cx_specific (catch specific first, parent after)
+  ✅ CATCH cx_root only at a boundary (top-level handler)
+  ❌ CATCH cx_root and then ignoring it (empty CATCH block)
+  ❌ RAISE EXCEPTION TYPE cx_root directly
 ```
 
 ---
 
-### Rule R5 — Released API Check cho ABAP Cloud
+### Rule R5 — Released API Check for ABAP Cloud
 
-Trước khi dùng bất kỳ class/FM/table nào trong ABAP Cloud context:
+Before using any class/FM/table in an ABAP Cloud context:
 
 ```
 Checklist:
-  1. Kiểm tra trong ADT: phải thấy "Released" contract C1 hoặc C2
-  2. Không thấy release info → KHÔNG DÙNG, tìm alternative
-  3. Dùng XCO library (xco_cp_*) khi có thể — đây là recommended Cloud API
-  4. Kiểm tra ABAP Cheat Sheet 22: Released ABAP Classes
+  1. Check in ADT: you must see a "Released" contract C1 or C2
+  2. No release info visible → DO NOT USE, find an alternative
+  3. Use the XCO library (xco_cp_*) when possible — this is the recommended Cloud API
+  4. Check ABAP Cheat Sheet 22: Released ABAP Classes
      https://github.com/SAP-samples/abap-cheat-sheets/blob/main/22_Released_ABAP_Classes.md
 
 Tier concept:
-  Tier-1 (ABAP Cloud): chỉ released APIs → release contract C1/C2
-  Tier-2 (Standard ABAP): classic APIs OK, nhưng KHÔNG được gọi trực tiếp từ Tier-1
-  Pattern: Tier-1 class → gọi Tier-2 wrapper class (C1 released interface) → Tier-2 logic
+  Tier-1 (ABAP Cloud): released APIs only → release contract C1/C2
+  Tier-2 (Standard ABAP): classic APIs OK, but must NOT be called directly from Tier-1
+  Pattern: Tier-1 class → calls Tier-2 wrapper class (C1 released interface) → Tier-2 logic
 ```
 
 ---
 
 ## Domain File Routing
 
-| User hỏi về... | Đọc file |
+| User asks about... | Read file |
 |---|---|
 | Modern syntax, inline decl, VALUE #, COND #, REDUCE, FILTER, CORRESPONDING | `references/modern-syntax.md` |
 | Clean ABAP, naming, method design, boolean, comments, SOLID | `references/clean-abap.md` |
@@ -182,34 +182,34 @@ Tier concept:
 | ABAP Unit test, FOR TESTING, cl_abap_unit_assert, test double, CUT | `references/unit-testing.md` |
 
 **Cross-domain routing:**
-- ABAP + RAP → đọc `domain/rap/DOMAIN.md` thêm (EML, behavior implementation)
-- ABAP + CDS → đọc `domain/cds/DOMAIN.md` thêm (annotation, VDM)
-- Released classes trong RAP handler → đọc cả `domain/clean-core/references/released-classes.md` lẫn RAP domain
+- ABAP + RAP → also read `domain/rap/DOMAIN.md` (EML, behavior implementation)
+- ABAP + CDS → also read `domain/cds/DOMAIN.md` (annotation, VDM)
+- Released classes in a RAP handler → read both `domain/clean-core/references/released-classes.md` and the RAP domain
 - Clean core / extension style / ABAP Cloud rules → `domain/clean-core/DOMAIN.md`
 
 ---
 
 ## Quick Anti-Pattern Guard
 
-Scan trước khi trả lời code ABAP — flag ngay nếu phát hiện:
+Scan before answering ABAP code questions — flag immediately if detected:
 
-| Pattern Phát Hiện | Vi Phạm | Fix |
+| Detected Pattern | Violation | Fix |
 |---|---|---|
-| `SELECT * FROM` | AP-ABAP-01 🔴 | Liệt kê field cần thiết |
-| `FOR ALL ENTRIES` không có `IS NOT INITIAL` check | AP-ABAP-02 🔴 | Thêm `IF lt_keys IS NOT INITIAL` guard |
-| `MODIFY lt_table FROM ls_row` trong LOOP | AP-ABAP-03 🟠 | Dùng `ASSIGNING FIELD-SYMBOL(<fs>)` |
-| `COMMIT WORK` trong ABAP Cloud context | AP-CLOUD/RAP 🔴 | `COMMIT ENTITIES` (RAP) hoặc sai phase |
+| `SELECT * FROM` | AP-ABAP-01 🔴 | List the required fields |
+| `FOR ALL ENTRIES` without an `IS NOT INITIAL` check | AP-ABAP-02 🔴 | Add an `IF lt_keys IS NOT INITIAL` guard |
+| `MODIFY lt_table FROM ls_row` inside a LOOP | AP-ABAP-03 🟠 | Use `ASSIGNING FIELD-SYMBOL(<fs>)` |
+| `COMMIT WORK` in an ABAP Cloud context | AP-CLOUD/RAP 🔴 | `COMMIT ENTITIES` (RAP) or wrong phase |
 | `AUTHORITY-CHECK` on an unreleased SAP auth object in ABAP Cloud | AP-CLOUD-02 🔴 | Own/released auth object, checked in RAP authorization handlers |
-| `CALL FUNCTION` chưa verify C1 release | AP-CLOUD-03 🟠 | Kiểm tra release contract trong ADT |
-| `WRITE:` statement trong Cloud context | AP-CLOUD-04 🟠 | `if_oo_adt_classrun~main` / `out->write` |
-| `INSERT/UPDATE/DELETE` trực tiếp vào table trong Cloud | AP-CLOUD-05 🟠 | Dùng EML (MODIFY ENTITIES) |
-| Hungarian notation `lv_`, `lt_`, `ls_` trong ABAP Cloud | AP-ABAP-05 🟡 | Intent-revealing names |
-| Method dài >50 statements | AP-ABAP-06 🟡 | Tách thành single-responsibility methods |
+| `CALL FUNCTION` without verifying C1 release | AP-CLOUD-03 🟠 | Check the release contract in ADT |
+| `WRITE:` statement in a Cloud context | AP-CLOUD-04 🟠 | `if_oo_adt_classrun~main` / `out->write` |
+| Direct `INSERT/UPDATE/DELETE` on a table in Cloud | AP-CLOUD-05 🟠 | Use EML (MODIFY ENTITIES) |
+| Hungarian notation `lv_`, `lt_`, `ls_` in ABAP Cloud | AP-ABAP-05 🟡 | Intent-revealing names |
+| Method longer than 50 statements | AP-ABAP-06 🟡 | Split into single-responsibility methods |
 | `IF lv_flag = 'X'` | Clean ABAP 🟡 | `IF lv_flag = abap_true` |
-| `RAISE EXCEPTION TYPE cx_root` | R4 🟠 | Dùng cx_static_check/cx_dynamic_check subclass |
+| `RAISE EXCEPTION TYPE cx_root` | R4 🟠 | Use a cx_static_check/cx_dynamic_check subclass |
 | `CATCH cx_root.` (empty / catch all) | R4 🟠 | Catch specific exception, log, re-raise |
-| Classic BAdI `SE18/SE19` trong Cloud | R1 🔴 | Kernel BAdI với C1 release |
-| `READ TABLE lt_tab WITH KEY` (linear search trên sorted table) | Perf 🟡 | Dùng table expression `lt_tab[ key = val ]` hoặc BINARY SEARCH |
+| Classic BAdI `SE18/SE19` in Cloud | R1 🔴 | Kernel BAdI with C1 release |
+| `READ TABLE lt_tab WITH KEY` (linear search on a sorted table) | Perf 🟡 | Use a table expression `lt_tab[ key = val ]` or BINARY SEARCH |
 
 ---
 
@@ -254,15 +254,15 @@ Scan trước khi trả lời code ABAP — flag ngay nếu phát hiện:
 
 Exception Class Hierarchy:
   cx_root
-    ├── cx_static_check   ← recoverable; RAISING bắt buộc
+    ├── cx_static_check   ← recoverable; RAISING mandatory
     │     └── ZCX_BUSINESS_ERROR, ZCX_VALIDATION_ERROR
     ├── cx_dynamic_check  ← programming error; RAISING optional
     │     └── ZCX_INVALID_PARAMETER
-    └── cx_no_check       ← fatal; KHÔNG declare trong RAISING
+    └── cx_no_check       ← fatal; do NOT declare in RAISING
           └── cx_sy_* (system exceptions)
 
 ABAP SQL Pushdown Priority:
-  HANA DB Layer  ←── Best: JOIN, CTE, CASE/COALESCE trong SELECT
+  HANA DB Layer  ←── Best: JOIN, CTE, CASE/COALESCE in SELECT
        │
        ▼
   ABAP Buffer   ←── Internal table ops (VALUE, FILTER, REDUCE)
@@ -275,7 +275,7 @@ ABAP SQL Pushdown Priority:
 
 ## Code Skeleton Templates
 
-### Template 1 — Clean ABAP Class với Interface
+### Template 1 — Clean ABAP Class with Interface
 
 ```abap
 "! <p class="shorttext synchronized" lang="en">Travel Processor — processes travel requests</p>
@@ -350,7 +350,7 @@ ENDCLASS.
 ### Template 2 — Modern ABAP SQL Patterns
 
 ```abap
-" ✅ CTE với JOIN — complex query trong 1 roundtrip
+" ✅ CTE with JOIN — complex query in 1 roundtrip
 WITH
   +bookings_summary AS (
     SELECT booking~travel_id,
@@ -373,7 +373,7 @@ SELECT travel~travel_id,
  ORDER BY travel~begin_date
   INTO TABLE @DATA(lt_result).
 
-" ✅ FOR ALL ENTRIES — với mandatory IS NOT INITIAL guard
+" ✅ FOR ALL ENTRIES — with mandatory IS NOT INITIAL guard
 IF lt_travel_keys IS NOT INITIAL.
   SELECT travel_id, agency_id, status
     FROM ztravel
@@ -382,13 +382,13 @@ IF lt_travel_keys IS NOT INITIAL.
     INTO TABLE @DATA(lt_travels).
 ENDIF.
 
-" ✅ Pagination với OFFSET/FETCH
+" ✅ Pagination with OFFSET/FETCH
 SELECT travel_id, agency_id, begin_date
   FROM ztravel
  ORDER BY begin_date DESCENDING
- OFFSET @lv_offset ROWS
- FETCH NEXT @lv_page_size ROWS ONLY
-  INTO TABLE @DATA(lt_page).
+  INTO TABLE @DATA(lt_page)
+  UP TO @lv_page_size ROWS
+  OFFSET @lv_offset.
 ```
 
 ---
