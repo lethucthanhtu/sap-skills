@@ -15,7 +15,7 @@ Read for: the real status of UI5 2.x, `@ui5/linter`, TypeScript setup, QUnit / O
 - The practical strategy is the same either way: **write best-practice 1.x code** that has no
   deprecated APIs, then a 2.x switch (if it comes) is cheap.
 - `manifest.json` → `sap.ui5.dependencies.minUI5Version` may be an array (one minimum per
-  major version) — verify the manifest version you use supports it.
+  major version; manifest version 1.63.0 / UI5 1.124 or later; if major version 1 is listed it must be at least 1.136).
 - UI5 Web Components 2.x is a different product (released 2024). Don't mix them up.
 
 What "2.x-ready" means in code:
@@ -58,7 +58,7 @@ npx ui5lint "webapp/controller/**/*.js"
   the runtime.
 - Build: UI5 Tooling with `ui5-tooling-transpile` (community, Babel based) transpiles TS to
   UI5 AMD modules on the fly; `ui5-tooling-modules` makes npm packages usable in UI5
-  (verify current recommended packages).
+  (both are `ui5-community` tooling extensions; `ui5-tooling-modules` bundles npm packages as AMD dependencies).
 - Generator: Easy UI5 (`yo easy-ui5 ts-app`) or Fiori tools with the TypeScript option.
 - Controllers are ES classes (`export default class Main extends Controller { … }`) and
   controls use `@ui5/ts-interface-generator` for typed getters/setters of custom controls.
@@ -75,7 +75,8 @@ npx ui5lint "webapp/controller/**/*.js"
 | End-to-end | wdi5 (WebdriverIO service) | Real browser against a real or mocked back end | Cross-app flows, launchpad, CI smoke tests |
 
 - Fiori elements apps: OPA5 with `sap/fe/test` (`JourneyRunner`, generated page objects) —
-  Fiori tools can generate an initial OPA5 test setup (verify generator option).
+  Fiori tools can generate an initial OPA5 test setup (during app generation, or later via the
+  *Application Info* page option to add or regenerate OPA tests).
 - wdi5 selectors address UI5 controls, not DOM:
 
 ```js
@@ -86,8 +87,9 @@ const button = await browser.asControl({
 await button.press()
 ```
 
-- Mock data: Fiori tools `fiori-tools-servestatic` / `sap-fe-mockserver` middleware with JSON
-  files per entity set (verify middleware names in `ui5-mock.yaml`).
+- Mock data: the `sap-fe-mockserver` middleware (configured in `ui5-mock.yaml`) with JSON
+  files per entity set. `fiori-tools-servestatic` serves local static resources such as reuse
+  libraries; it is not the mock-data middleware.
 
 ---
 

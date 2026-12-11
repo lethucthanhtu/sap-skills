@@ -29,11 +29,11 @@ other entities or performance**. Do not split one rule across both mechanisms.
 ## 2. BRF+ Validation and Derivation Set-Up
 
 Path (classic mode): MDGIMG → General Settings → Data Quality and Search → Define Validation and
-Derivation Rules (in 2023+ releases under "Classic Mode in SAP MDG", verify).
+Derivation Rules (in 2023+ releases under "Classic Mode in SAP MDG").
 
 Steps:
 1. Choose the data model and entity type. MDG generates or opens the BRF+ application for that
-   data model and entity type (names follow an `FMDM_MODEL_<data model>` pattern, verify).
+   data model and entity type (names follow an `FMDM_MODEL_<data model>` pattern, e.g. `FMDM_MODEL_BP`).
 2. Create the rule in the **check** (validation) or **derivation** trigger function of the entity.
 3. For a validation, raise a message with the right type (E = blocks, W = informs) and a
    message text the user understands.
@@ -73,10 +73,10 @@ Consequences:
 
 Enhancement spot `USMD_RULE_SERVICE` (verify in SE18 or ADT) contains:
 
-| BAdI | Interface (verify) | Filter | Use |
+| BAdI | Interface | Filter | Use |
 |---|---|---|---|
 | `USMD_RULE_SERVICE` | `IF_EX_USMD_RULE_SERVICE` | Data model, entity type | Checks and derivations for one entity type |
-| `USMD_RULE_SERVICE_CROSS_ET` | Check in SE18 | Data model | Cross-entity checks, creating or deleting dependent entities |
+| `USMD_RULE_SERVICE_CROSS_ET` | `IF_EX_USMD_RULE_SERVICE2` | Data model | Cross-entity checks, creating or deleting dependent entities |
 
 Implementation guidance:
 - Always set the **filter** to your data model (and entity type). An unfiltered implementation
@@ -97,16 +97,16 @@ RBWF lets you describe the CR approval chain in BRF+ decision tables instead of 
 Business Workflow per process.
 
 Prerequisites:
-- The CR type is assigned to workflow template **`WS60800086`** (verify for your release).
+- The CR type is assigned to workflow template **`WS60800086`**.
 - Edit the rules with transaction **`USMD_SSW_RULE`** or MDGIMG → General Settings → Process
-  Modeling → Workflow → Rule-Based Workflow → Configure Rule-Based Workflow (verify path).
+  Modeling → Workflow → Rule-Based Workflow → Configure Rule-Based Workflow.
 
 Each CR type gets three decision tables:
 
 | Decision table | Role |
 |---|---|
 | `DT_SINGLE_VAL_<CR type>` | **Single value** table: from the previous step and action, determine the next step, CR status and a **condition alias** |
-| `DT_USER_AGT_GRP_<CR type>` | **User agent** table: for a condition alias, the agent group(s) and agents (users, org units, positions, jobs) |
+| `DT_USER_AGT_GRP_<CR type>` | **User agent** table: for a condition alias, the agent group(s) and agents (users, org units, positions, jobs, roles) |
 | `DT_NON_USER_AGT_GRP_<CR type>` | **Non-user agent** table: for a condition alias, background steps (activation, system method, sub-workflow) |
 
 Processing order: the engine starts at previous step `00` (CR creation), reads the single-value
@@ -125,28 +125,31 @@ condition alias, hours to completion (deadline).
 User-agent table: condition alias, agent group, **step type** (approve, process, revise…),
 **agent type**, agent value.
 
-| Agent type (verify codes) | Meaning |
+| Agent type | Meaning |
 |---|---|
 | `US` | User |
 | `O` | Organizational unit |
 | `C` | Job |
 | `S` | Position |
-| `SU` | Special user (e.g. CR requester; verify meaning) |
+| `AG` | Role |
+| `SU` | Special user (initiator `INIT` or last-step user `LAST`) |
 
 Non-user-agent table: condition alias, agent group, **process pattern**, service name.
 
-| Process pattern (verify) | Meaning |
+| Process pattern | Meaning |
 |---|---|
-| Activation | Activate the CR |
-| System method / service | Call a system method or BAdI |
+| `05` / `06` | Activation (05 does not bypass the snapshot, 06 bypasses it) |
+| `02` | Call a synchronous system method (BAdI for rule-based workflow) |
 | `03` | Start a **sub-workflow** named in the Service Name column |
 
 Design rules:
 - Start from SAP's sample decision tables for the delivered CR type and change them
   minimally.
 - **Parallel approval**: put several agent groups under one condition alias. Merge their
-  results with a merge step; check that the merge BAdI or merge rule exists for your release
-  (verify `USMD_SSW_PARA_RESULT_HANDLER`).
+  results with a result handler (BAdI `USMD_SSW_PARA_RESULT_HANDLER`, Customizing activity
+  "BAdI: Handling of Parallel Results in Rule-Based Workflow"); in the single-value row that
+  leads to the parent step set Merge Type `B` and the handler's service name as Merge Parameter.
+  End each sub-process with process pattern `99`.
 - Use **org units or positions**, never hard-coded user IDs, and keep a fallback agent for
   each step.
 - Keep conditions coarse: CR type, priority, reason, country. Do not put field-level logic
@@ -169,7 +172,7 @@ Troubleshooting a stuck CR:
 |---|---|
 | SAP HANA search (HA) | Fuzzy search and duplicate check on HANA (default for S/4HANA) |
 | Database search | Exact search without HANA |
-| Enterprise Search | Older ECC set-ups (verify for your landscape) |
+| Enterprise Search (ES) | Older set-ups; as duplicate-check provider only for material |
 | Address search, remote key search | Special cases |
 
 HANA-based duplicate check set-up (MDGIMG → General Settings → Data Quality and Search →

@@ -19,7 +19,7 @@ Read for: provisioning an ABAP Environment system, communication scenarios / sys
 |---|---|
 | SE38 report | Class implementing `IF_OO_ADT_CLASSRUN` (console) or an application job |
 | SM36 / SM37 | Application jobs (Fiori app *Application Jobs*) |
-| SLG1 | Application logs (`CL_BALI_*`), Fiori app *Display Application Logs* (verify app name) |
+| SLG1 | Application logs (`CL_BALI_*`), Fiori app *Application Logs* (`nw.core.applogs`) |
 | SM59 | Communication scenario + communication system + communication arrangement |
 | PFCG / SU01 | IAM apps, business catalogs, business roles, *Maintain Business Users* |
 | STMS | Software components + gCTS (*Manage Software Components*) or CTMS |
@@ -100,7 +100,8 @@ ENDTRY.
 ```
 
 - `create_by_cloud_destination( i_name = ... i_authn_mode = if_a4c_cp_service=>service_specific )`
-  reads a destination from the BTP Destination service instead (verify for your release).
+  reads a destination from the BTP Destination service instead (SAP Help marks this direct
+  in-code call as not recommended; prefer a communication system / outbound service).
 - On S/4HANA on-premise ABAP Cloud code, `create_by_destination( 'SM59_NAME' )` is used for
   RFC-style HTTP destinations; prefer communication arrangements when available (verify the
   release state of each method in the Released Objects view).
@@ -124,7 +125,7 @@ Three objects:
 
 Create catalog entry and template in ADT (current recommendation). Programmatic creation uses
 `cl_apj_dt_create_content=>get_instance( )` with `create_job_cat_entry` /
-`create_job_template_entry` (method names and parameters: verify in your release; the class does
+`create_job_template_entry` (released API in the ABAP environment; verify on-premise availability, the class does
 not exist on older on-premise releases). Scheduling from code: `cl_apj_rt_api=>schedule_job`.
 
 ```abap
@@ -227,10 +228,10 @@ ENDTRY.
   for add-on delivery (multitenant SaaS), use the add-on build pipeline (Piper
   `abapEnvironmentPipeline`) and the Landscape Portal.
 - Automation: Piper steps (`abapEnvironmentCloneGitRepo`, `abapEnvironmentPullGitRepo`,
-  `abapEnvironmentRunATCCheck`, `abapEnvironmentRunAUnitTest` — verify step names), or the
+  `abapEnvironmentRunATCCheck`, `abapEnvironmentRunAUnitTest`), or the
   Manage Software Components OData API (`a4c_mswc_api`).
 - Bring your own Git (GitHub, GitLab, …) is supported for software components since release
-  2402 (verify for your landscape).
+  2402.
 - ATC: run with the `ABAP_CLOUD_DEVELOPMENT_DEFAULT` check variant (the default variant per SAP Help) in CI before
   releasing transports.
 

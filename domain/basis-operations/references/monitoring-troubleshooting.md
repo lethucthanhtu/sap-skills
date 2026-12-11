@@ -10,10 +10,10 @@ entries, SM13 update errors, the symptom-to-tool decision table, and the ABAP Cl
 
 | Symptom | Classic / S/4 on-prem | ABAP Cloud (Fiori / ADT) | First action |
 |---|---|---|---|
-| Short dump / "Runtime error" message | **ST22** | ABAP Runtime Errors app (F7770, verify), ADT feed reader | Filter by user and time; read error key and "where terminated" |
+| Short dump / "Runtime error" message | **ST22** | ABAP Runtime Errors app (F7770), ADT feed reader | Filter by user and time; read error key and "where terminated" |
 | Transaction or job "runs forever" | **SM50** (local), **SM66** (global) | Application Jobs app (F1240) for jobs | Find the work process: action, table, runtime; do not kill before checking SM12 |
-| Slow database access | **ST05** (SQL trace) | ADT profiling / SQL trace (verify) | Trace one user and one run, then Explain the most expensive statement |
-| Slow ABAP code, SQL is fast | **SAT** | ADT ABAP profiling (verify) | Measure, read Hit List by net time |
+| Slow database access | **ST05** (SQL trace) | ADT ABAP performance trace (SQL trace), SQL Trace Analysis app | Trace one user and one run, then Explain the most expensive statement |
+| Slow ABAP code, SQL is fast | **SAT** | ADT ABAP profiling | Measure, read Hit List by net time |
 | Work process died, server hiccup | **SM21** (and `dev_w*` trace in ST11) | BTP-level logging, not on the ABAP side (verify) | Read the system log around the time stamp |
 | RFC / HTTP call to another system fails | **SM59** (Connection Test, Authorization Test) | Communication Arrangement, Communication System (Fiori) | Test the connection first, then the user and authorizations (`S_RFC`) |
 | "Locked by user X" | **SM12** | Not available to customers (verify) | Check whether the owner is still active before touching the lock |
@@ -21,7 +21,7 @@ entries, SM13 update errors, the symptom-to-tool decision table, and the ABAP Cl
 | "No authorization" | **SU53**, **STAUTHTRACE** | Business role / IAM app check | `references/authorizations-security.md` |
 | Import ended RC 8 / 12 | **STMS** import log | Manage Software Components, Cloud Transport Mgmt | `references/transports-change-management.md` |
 | Background job cancelled | **SM37** | Application Jobs app (F1240) | `references/background-jobs-logging.md` |
-| Application message trail | **SLG1** | Application Logs app (F1487, verify) | `references/background-jobs-logging.md` |
+| Application message trail | **SLG1** | Application Logs app (F1487) | `references/background-jobs-logging.md` |
 
 Fiori app IDs are from SAP Community search results; confirm them in the Fiori apps reference
 library for the release in use.

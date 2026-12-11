@@ -100,9 +100,9 @@ visualisation of the cube's SQL (`domain/hana-sqlscript/DOMAIN.md`).
 
 | Consumer | Reads | Notes |
 |---|---|---|
-| Analytical Fiori apps (multidimensional reporting, verify app name) | Analytical query via InA | Generic grid on any released query |
+| Analytical Fiori apps (*Multidimensional Analysis* app) | Analytical query via InA | Generic grid on any released query |
 | Fiori elements analytical list page / overview page cards | Analytical OData service on the cube or a projection | Uses `@UI.chart`, `@UI.presentationVariant`; see `domain/fiori-sapui5/DOMAIN.md` |
-| KPI tiles (key user KPI apps, verify) | Analytical query | Thresholds and target values defined by key users |
+| KPI tiles (key user app *Manage KPIs and Reports*) | Analytical query | Thresholds and target values defined by key users |
 | SAC embedded in S/4HANA (verify edition and scope) | Analytical queries live | Limited compared with a full SAC tenant |
 | ABAP code | Cube or underlying view with ABAP SQL | The query itself is transient and cannot be selected |
 

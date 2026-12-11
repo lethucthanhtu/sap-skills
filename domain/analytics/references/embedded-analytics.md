@@ -78,7 +78,7 @@ Rules:
 - Amounts and quantities reference their currency or unit field (`@Semantics.amount.currencyCode`,
   `@Semantics.quantity.unitOfMeasure`); otherwise the engine cannot aggregate them correctly.
 - Dimension fields point to their dimension view with `@ObjectModel.foreignKey.association` so the
-  engine can read attributes and texts (verify the exact annotation on your release).
+  engine can read attributes and texts.
 - The DCL role is defined for the cube; every query on top inherits it (Rule R3).
 
 ---
@@ -208,12 +208,12 @@ small and put optional dimensions on `#FREE`.
 - Typed literals: `abap.decfloat34'0.05'`.
 - `currency_conversion( amount => …, source_currency => …, target_currency => $parameters.p_targetCurrency, … )`
   converts in the engine; `curr_to_decfloat_amount( )` turns a currency amount into a decfloat.
-- A calculated unit can be declared as `virtual X : dd_cds_calculated_unit` (verify usage in your release).
+- A calculated unit can be declared as `virtual X : dd_cds_calculated_unit`.
 - CASE has its own rules in analytical queries (*ABENCDS_CASE_EXPRESSION_APV*); a CASE used as a
   formula needs `@Aggregation.default: #FORMULA`.
 - Analytical scalar functions are delivered by SAP only; you cannot define your own.
 - Exception aggregation and elimination exist as `@AnalyticsDetails.exceptionAggregationSteps`
-  (verify) and `@AnalyticsDetails.elimination.*`.
+  and `@AnalyticsDetails.elimination.*` (verify).
 
 ---
 
@@ -242,9 +242,10 @@ where FlightDate >= '20250101'
 - Query parameters become prompts (variables) in the consumer. The ABAP docs demo
   `DEMO_ANALYTICAL_QUERY` projects `DEMO_CDS_CUBE_VIEW` with the parameter `p_targetCurrency : abap.cuky`.
 - `WHERE` restricts the query statically. User-selectable filters come from parameters and
-  consumption annotations such as `@Consumption.filter` (verify which are supported on the query).
+  consumption annotations such as `@Consumption.filter` (`selectionType`, `multipleSelections`, `defaultValue`).
 - The exact `currency_conversion` parameter list differs from the SQL function; check
-  the keyword docs of your release (verify `exchange_rate_date`).
+  the keyword docs of your release. `exchange_rate_date` is supported; `client`, `round`,
+  `decimal_shift`, `decimal_shift_back` and `error_handling` are not.
 
 ---
 
@@ -264,9 +265,9 @@ where FlightDate >= '20250101'
 |---|---|
 | SAC live connection, analytical Fiori apps | Service definition exposing the query + service binding of type **InA** (verify exact binding label, e.g. *InA - UI*) |
 | OData for custom UI | Analytical OData V4 service on the cube or a projection, with `$apply` (see `domain/odata/DOMAIN.md`) |
-| Developer test (ADT) | Data preview of the cube; preview of the query in ADT (verify) |
-| Classic test tools (on-premise) | Transaction `RSRT` with the generated name `2C<QUERYNAME>` (verify), Fiori app *Query Browser* (verify) |
-| Key users | *Custom Analytical Queries* app creates queries on released cubes (verify) |
+| Developer test (ADT) | Data preview of the cube; preview of the query in ADT |
+| Classic test tools (on-premise) | Transaction `RSRT` with the generated name `2C<QUERYNAME>`, Fiori app *Query Browser* (verify) |
+| Key users | *Custom Analytical Queries* app creates queries on released cubes |
 
 ---
 

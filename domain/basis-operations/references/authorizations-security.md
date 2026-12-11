@@ -13,7 +13,7 @@ User (SU01)  →  PFCG Role  →  Profiles  →  Authorizations  →  Authorizat
 ```
 
 - **PFCG**: role maintenance. Builds menus, derives authorizations from transaction codes and
-  SU24 default values, generates the runtime profile (mass generation with `SUPC`, verify).
+  SU24 default values, generates the runtime profile (mass generation with `SUPC`).
   Never edit generated profiles manually.
 - **Single role vs. composite role**: single roles hold authorization data; composite roles group
   single roles for assignment to users.
@@ -83,9 +83,9 @@ AUTHORITY-CHECK OBJECT 'Z_TRVL_SO'
 
 IF sy-subrc <> 0.
   " 0  = authorized
-  " 4  = not authorized for the values tested
+  " 4  = not authorized for the values tested (or incorrect fields / too many fields)
   " 12 = no authorization for the object at all
-  " other values (for example 24, 40) = object, field or buffer problem (verify)
+  " 24 = no longer set by the runtime; 40 = invalid user name in FOR USER
   RAISE EXCEPTION NEW zcx_no_authorization( ).
 ENDIF.
 ```

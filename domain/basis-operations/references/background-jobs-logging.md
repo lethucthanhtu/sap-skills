@@ -96,8 +96,8 @@ ENDMETHOD.
 ```
 
 Field names of `et_parameter_def` / `et_parameter_val` (`selname`, `kind`, `param_text`,
-`mandatory_ind`, `sign`, `option`, `low`, `high`) are written from memory of the SAP sample
-(verify against `zapp_cl_demo_01` in the sample repository).
+`mandatory_ind`, `sign`, `option`, `low`, `high`) match the SAP Help documentation of
+`IF_APJ_DT_EXEC_OBJECT` and the SAP sample `zapp_cl_demo_01`.
 
 - `kind = parameter` → single value.
 - `kind = select_option` → range (sign, option, low, high).
@@ -108,7 +108,7 @@ Field names of `et_parameter_def` / `et_parameter_val` (`selname`, `kind`, `para
 
 ```abap
 METHOD if_apj_rt_exec_object~execute.
-  " it_parameters TYPE if_apj_rt_exec_object=>tt_templ_val (verify)
+  " it_parameters TYPE if_apj_rt_exec_object=>tt_templ_val (alias of if_apj_dt_exec_object=>tt_templ_val)
   DATA lv_company TYPE c LENGTH 4.
 
   " Read the values passed by the scheduler
@@ -130,7 +130,7 @@ ENDMETHOD.
 ```
 
 - The scheduler passes the parameters in `it_parameters`; there is no separate runtime object in
-  this signature (verify against the sample).
+  this signature.
 - `cx_apj_rt_content` is the exception class used by the SAP sample for content errors in the
   job run.
 - Keep the method idempotent: a job can be re-run after a failure.
@@ -154,7 +154,7 @@ actual run times) is maintained in the Fiori app *Application Jobs* and is **not
 |---|---|---|
 | Application Jobs | F1240 | Create schedules from templates, monitor runs, display logs |
 | Application Job Templates | F2058 | Maintain templates (less common; usually ADT) |
-| Application Logs | F1487 (verify) | View logs attached to job runs |
+| Application Logs | F1487 | View logs attached to job runs |
 
 A schedule links a template, a start condition (immediate, periodic, after event), and a target
 system (in multi-system landscapes). The scheduler creates a job run; the framework instantiates
@@ -220,8 +220,8 @@ cl_bali_log_db=>get_instance( )->save_log(
 ```
 
 **Severities** (`IF_BALI_CONSTANTS=>C_SEVERITY_*`): information, warning and error constants
-exist (`c_severity_error`, `c_severity_warning`, `c_severity_information`; verify exact names in
-ADT with Ctrl+Space on `if_bali_constants=>`).
+exist (`c_severity_error`, `c_severity_warning`, `c_severity_information`; `c_severity_status` is
+the default).
 
 **Exceptions:** `CX_BALI_RUNTIME`, `CX_BALI_INVALID_PARAMETER`.
 

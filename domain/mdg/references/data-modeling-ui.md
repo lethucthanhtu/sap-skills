@@ -112,8 +112,8 @@ FPM guidance:
 - Use **context-based adaptation** to show or hide fields per CR type, workflow step or
   user role instead of building many separate UIs.
 - Field properties (mandatory, read-only, hidden) are best set per CR step in
-  MDGIMG → Process Modeling → Change Requests → Configure Properties of Change Request Step
-  (verify), not hard-coded in a feeder class.
+  MDGIMG → Process Modeling → Change Requests → Configure Properties of Change Request Step,
+  not hard-coded in a feeder class.
 - Custom feeder classes are a last resort. They are fragile across upgrades.
 
 ---
@@ -152,11 +152,11 @@ Design guidance:
 
 | Topic | Purpose | Where |
 |---|---|---|
-| Key mapping | Links the hub ID to the receiver ID when they differ | MDGIMG → General Settings → Key Mapping (verify); UI: key mapping search |
+| Key mapping | Links the hub ID to the receiver ID when they differ | MDGIMG → General Settings → Key Mapping; UI: key mapping search |
 | Value mapping | Translates code lists (e.g. region, unit) per receiver | MDGIMG → General Settings → Value Mapping |
 | Business system | Logical receiver; tied to a logical system / RFC destination | `DRFIMG` → Define Business Systems |
 | Replication model | Which objects go to which systems via which outbound implementation | `DRFIMG` → Define Replication Models |
-| Outbound implementation | The channel (IDoc, SOA service, RFC) for one object type | Delivered by SAP; custom via DRF implementation (verify interface) |
+| Outbound implementation | The channel (IDoc, SOA service, RFC) for one object type | Delivered by SAP; custom via an outbound class implementing `IF_DRF_OUTBOUND`, registered in `DRFIMG` → Define Outbound Implementations |
 | Filters | Restrict what each receiver gets (explicit, segment) | Replication model → filter objects |
 | Manual replication | Re-send by selection | `DRFOUT` |
 | Monitoring | Logs per run | `DRFLOG`; IDocs in `WE02`/`BD87`; SOA in `SRT_MONI` |

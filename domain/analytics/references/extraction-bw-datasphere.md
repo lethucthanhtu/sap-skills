@@ -210,7 +210,7 @@ From the S/4HANA Cloud documentation *Integrating CDS Views Using SAP Datasphere
 | Need | Choose |
 |---|---|
 | Persisted copy with delta | Replication flow from `CDS_EXTRACTION` |
-| Small, rarely used data, always current | Remote table (federation) (verify supported views) |
+| Small, rarely used data, always current | Remote table (federation; CDS view entities exposed via ABAP SQL service) |
 | Harmonised model across sources | Replicate, then model in Datasphere views / analytic models |
 
 ---

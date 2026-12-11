@@ -19,7 +19,7 @@ HANA calculation views → `domain/hana-sqlscript/DOMAIN.md`.
 ### Rule R1 — New Queries Are Analytical Projection Views
 
 ```
-ABAP 7.57+ / S/4HANA 2022+ (verify) / BTP ABAP  → define transient view entity ...
+ABAP 7.57+ / S/4HANA 2022+ / BTP ABAP  → define transient view entity ...
                                                  provider contract analytical_query
                                                  as projection on <cube or dimension view>
 Older releases                                 → @Analytics.query: true on a view (deprecated)

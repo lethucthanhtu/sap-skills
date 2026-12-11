@@ -48,12 +48,12 @@ icon) and read the step that carries the highest code.
 |---|---|---|
 | 0 | Successful | Nothing, spot-check the objects if they were critical |
 | 4 | Warning: import finished, but something is special (for example deletion of an object, a table conversion, an object that was already newer, a generation warning) | Read the log. Usually acceptable, but production surprises hide here |
-| 6 | Post-processing required (verify) | Do the follow-up step named in the log |
+| 6 | Post-processing required (for example documentation objects that were not saved in active form) | Do the follow-up step named in the log |
 | 8 | Error: individual objects failed (activation or syntax error, missing dependency, DDIC activation, method execution error, program generation) | Open the log, find the first error. If the object itself is wrong (syntax, activation), fix it in DEV and release a follow-up request; re-import the original only when the cause was in the target (missing predecessor request, inactive object there) |
 | 12 | Import aborted: serious error, normally not caused by the content of the request (missing or corrupt file, wrong permissions, database or `tp` problem, import stopped) | Check `tp` and OS logs, the data/cofile in `/usr/sap/trans`, authorizations of `<sid>adm`, then re-import |
-| 16 and higher | Fatal tp/system problem (verify) | Escalate to the Basis team, check SM21 and the dev_w* trace |
+| 16 and higher | `tp` terminated (internal `tp` error or other fatal problem; a general error normally gives a code above 200) | Escalate to the Basis team, check SM21 and the dev_w* trace |
 
-Additional rules reported by SAP community sources (verify against the tp documentation):
+Additional rules from the SAP `tp` return code documentation and SAP community sources:
 - `tp` may add a multiple of 100 to the code (for example 1204); the last two digits are the
   real severity, so 1204 behaves like a warning.
 - Codes above 200 point to a general `tp` problem (cannot reach the database, wrong

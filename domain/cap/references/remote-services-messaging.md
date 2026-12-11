@@ -90,7 +90,7 @@ data in a handler and merge, or replicate (events / scheduled job) into a local 
 
 | Mode | Command | What happens |
 |---|---|---|
-| Mocked | `cds watch` | Imported services without credentials are served in-process from the model; add `.csv` test data under `srv/external/data` or `db/data` (verify path for your version) |
+| Mocked | `cds watch` | Imported services without credentials are served in-process from the model; add `.csv` test data under `srv/external/data` (Node.js) or `db/data` (Java) |
 | Mock in its own process | `cds mock API_BUSINESS_PARTNER` | Runs the mock as a separate server the app connects to |
 | Hybrid | `cds bind -2 my-destination,my-xsuaa` then `cds watch --profile hybrid` | Local app, real BTP service bindings (destination, XSUAA, HANA) |
 | Java hybrid | `cds bind --exec -- mvn spring-boot:run` | Same for CAP Java |
@@ -178,7 +178,7 @@ cds subscribe t1 --to http://localhost:4005
 ```
 
 - Sidecar handles subscribe / unsubscribe / upgrade; each tenant gets its own HDI container
-  (or a HANA tenant with TMS v2, plan `hana-multitenancy` — verify availability).
+  (or a HANA tenant with TMS v2, plan `hana-multitenancy`; use only this plan).
 - Subscription goes through the SaaS Provisioning service (SaaS registry) and needs routes
   for each subscriber subdomain.
 - Schema upgrades for all tenants: `cds-mtx upgrade '*'` (as CF task / hook / K8s job).

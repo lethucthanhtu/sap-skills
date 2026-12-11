@@ -17,16 +17,16 @@ the HDI reference for your HANA Cloud QRC or HANA 2.0 SPS.
 |---|---|---|
 | Release cadence | Quarterly release cycles (QRC), managed upgrades | Support package stacks (SPS) that you install |
 | Provisioning | BTP subaccount → instance; managed in HANA Cloud Central | Your own hardware or hyperscaler VM |
-| Tenancy | One database per instance (verify current options) | System DB + tenant databases (MDC) |
+| Tenancy | One database per instance (each instance is equivalent to a single tenant database; create several instances for several databases) | System DB + tenant databases (MDC) |
 | App deployment | HDI containers via BTP (Cloud Foundry / Kyma), CAP | HDI on XS advanced, or catalog objects; legacy XS classic repository |
 | XS classic / `.xsjs` / repository objects | Not available | Deprecated, still present on older systems |
 | Scripted calculation views | Not supported | Deprecated |
 | Admin tools | HANA Cloud Central, Database Explorer, SQL console | HANA Cockpit, Database Explorer, HANA Studio (legacy) |
-| Storage tiers | In-memory, NSE (page-loadable), data lake (relational and files) | In-memory, NSE, extension node / dynamic tiering (verify per SPS) |
+| Storage tiers | In-memory, NSE (page-loadable), data lake (relational and files) | In-memory, NSE, extension node / dynamic tiering |
 | OS access, file system | None | Customer-managed |
 
 Migration of XS classic / repository content to HANA Cloud means re-modelling as HDI artifacts.
-SAP provides migration tooling (verify the current tool name and scope before advising).
+SAP provides the "SAP HANA Application Migration" extension for Visual Studio Code (XS classic to HANA native or CAP). It converts attribute, analytic and scripted calculation views to graphical calculation views; AFL models and decision tables need manual conversion.
 
 ---
 
@@ -60,7 +60,7 @@ Principles:
 
 `.hdiconfig` maps file suffixes to build plug-ins. All suffixes starting with `hdi` are reserved.
 
-| Suffix | Plug-in (verify) | Creates |
+| Suffix | Plug-in | Creates |
 |---|---|---|
 | `.hdbtable` | `com.sap.hana.di.table` | Table |
 | `.hdbview` | `com.sap.hana.di.view` | SQL view |
@@ -113,12 +113,12 @@ Cross-schema or cross-container access always takes three pieces:
 }
 ```
 
-Other keys in the same structure (verify spelling for your deployer version): `schema_privileges`,
-`object_privileges`, `schema_roles`, `system_privileges`, `global_roles`. In current
+Other keys in the same structure: `schema_privileges`,
+`object_privileges`, `schema_roles`, `system_privileges`, `global_roles`, `global_object_privileges`. In current
 deployer versions `schema_roles` supersedes `container_roles`. `.hdbrevokes` (deployer 3.8+)
 removes grants.
 
-`.hdbsynonym` with configuration (verify key names):
+`.hdbsynonym` with configuration:
 
 ```json
 // src/inventory.hdbsynonym
@@ -133,7 +133,7 @@ Rules:
   external object are themselves granted to application users. A missing grant option is the
   classic "insufficient privilege" error at deploy time.
 - Grant **roles**, not long lists of object privileges. A role in the source container that
-  carries a grant option is conventionally named with a trailing `#` (verify convention).
+  carries a grant option must be named with a trailing `#`; such a role can only be granted to the container object owner (`<container>#OO`).
 - Keep the UPS credentials in the BTP service instance, never in the repository. Map the UPS
   name per landscape through MTA `SERVICE_REPLACEMENTS` (an MTA resource group) instead of renaming files.
 
@@ -146,7 +146,7 @@ Rules:
 - Locally, bind with a `default-env.json` or `cds bind` and run `npm start` in the db module.
   The binding file holds credentials, so keep it out of git.
 - **Undeploy**: removing a file does not drop the object unless it is listed in `undeploy.json`
-  (or the auto-undeploy option is set; verify the flag name). Use `undeploy.json` so a
+  (or the deployer runs with `--auto-undeploy`). Use `undeploy.json` so a
   deleted file cannot silently drop a table with data.
 - Table changes: the table plug-in alters in place where it can. For incompatible changes
   (type narrowing, key change) it may copy data or fail. Test against a copy of production-like
@@ -163,10 +163,10 @@ Rules:
 |---|---|
 | HANA Cloud Central | Create, start or stop instances, sizing, allowed IPs, alerts |
 | SAP HANA Database Explorer | Browse catalog and HDI containers, SQL console, debug procedures, import/export |
-| SQL Analyzer (VS Code / BAS extension) | Visualize plans; successor to PlanViz for HANA Cloud (verify) |
+| SQL Analyzer (VS Code / BAS extension) | Visualize plans; replaces the PlanViz perspective of the deprecated HANA studio |
 | `EXPLAIN PLAN`, `M_SQL_PLAN_CACHE`, `M_EXPENSIVE_STATEMENTS` | Plan and runtime analysis; see `references/calcviews-performance.md` |
 | BAS / VS Code with SAP HANA extensions | HDI project editing, build and deploy |
-| hana-cli (community) | Scripting container inspection (verify maintenance status) |
+| hana-cli (community) | Scripting container inspection (SAP-samples project `hana-developer-cli-tool-example`, published on npm) |
 
 Allowed connections: new HANA Cloud instances may restrict inbound IPs. Configure "allowed
 connections" before connecting from local tools or other clouds.
@@ -179,7 +179,7 @@ connections" before connecting from local tools or other clouds.
 |---|---|---|
 | In-memory column store | Default | Hot data, interactive analytics |
 | NSE (page loadable) | Columns or partitions loaded on demand from disk | Warm data in the same table, lower memory cost |
-| Data lake, relational engine | Columnar disk-based SQL store attached to HANA Cloud (verify current packaging) | Large cold or historical data, still queried with SQL |
+| Data lake, relational engine | SQL analysis of large storage volumes, based on SAP IQ; integrated with the HANA database ("SAP HANA DB-Managed") or standalone | Large cold or historical data, still queried with SQL |
 | Data lake Files | Object storage for files (Parquet, CSV …) | Raw or staging files, sharing with other engines |
 
 Access to the relational data lake from HANA is through remote tables or virtual tables. Measure
@@ -191,7 +191,7 @@ query patterns before tiering. Joins across tiers move data and can be slow.
 
 - **Remote source**: a connection definition (`CREATE REMOTE SOURCE … ADAPTER "hanaodbc"`
   for HANA-to-HANA; other adapters for other databases). On-prem sources are reached through
-  Cloud Connector or the Data Provisioning Agent (SDI) (verify for your source).
+  Cloud Connector (SDA, for example HANA on-premise) or the Data Provisioning Agent (SDI, required for SDI connections).
 - **Virtual table**: a local name for a remote object that is queried at runtime:
   `CREATE VIRTUAL TABLE "V_ORDERS" AT "REMOTE_SRC"."<NULL>"."SCHEMA"."ORDERS";`.
   In HDI, use `.hdbvirtualtable` and its config file `.hdbvirtualtableconfig`.
