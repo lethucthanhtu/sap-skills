@@ -150,19 +150,27 @@ if (online) {
   const list = [...urls.keys()].filter(
     (u) => URL.canParse(u) && !placeholder.test(u) && !skipHost.test(new URL(u).hostname),
   );
-  const results = await Promise.all(
-    list.map(async (u) => {
-      try {
-        const res = await fetch(u, {
-          method: 'GET',
-          redirect: 'follow',
-          signal: AbortSignal.timeout(15000),
-        });
-        return res.status >= 400 && res.status !== 403 && res.status !== 429
-          ? `${res.status}`
-          : null;
-      } catch (e) {
-        return e.name;
+  // Firing all ~500 requests at once makes connections reset (TypeError) and reports
+  // live links as dead, so cap concurrency and retry a network error once.
+  const check = async (u, attempt = 1) => {
+    try {
+      const res = await fetch(u, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
+      });
+      return res.status >= 400 && res.status !== 403 && res.status !== 429 ? `${res.status}` : null;
+    } catch (e) {
+      return attempt < 2 ? check(u, attempt + 1) : e.name;
+    }
+  };
+  const results = new Array(list.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (next < list.length) {
+        const i = next++;
+        results[i] = await check(list[i]);
       }
     }),
   );

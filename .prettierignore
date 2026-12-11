@@ -8,3 +8,5 @@ evals/results/
 graphify-out/
 node_modules/
 docs/reports/evidence/
+# Local Claude Code settings (untracked)
+.claude/
