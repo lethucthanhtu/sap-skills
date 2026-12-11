@@ -22,13 +22,13 @@ The check result lists the item, its note and whether it blocks.
 
 | Area | ECC | S/4HANA | Impact on custom code | Item note |
 |---|---|---|---|---|
-| Finance | `BSIS`, `BSAS`, `GLT0`, `FAGLFLEXT`, `COEP`, … | Universal Journal `ACDOCA`; old tables as compatibility views | Reads still work through views; writes must use the APIs | Finance data model items (verify per release) |
-| Inventory management | `MKPF` / `MSEG`, aggregate tables `MARD`, `MCHB`, … | `MATDOC`; old tables via `NSDM_*` compatibility views | Reads work through views; inserts into old tables are wrong | 2206980 (verify) |
-| Pricing | `KONV` | `PRCD_ELEMENTS` | `SELECT FROM konv` returns no data; read `PRCD_ELEMENTS` | 2220005 (verify) |
-| Sales status | `VBUK` / `VBUP` | Status fields moved into `VBAK`, `VBAP`, `LIKP`, `LIPS`, `VBRK` | Replace reads of `VBUK`/`VBUP` with the header/item tables | 2198647 (verify) |
-| Business partner | Customer / vendor master as leading objects | Business partner leading, customer / vendor via CVI | Use BP transaction and APIs; `XD01` / `XK01` are redirected | 2265093 (verify) |
-| Material number | `MATNR` 18 characters | 40 characters | Fix fixed-length types, offsets and interfaces | 2267140 (verify) |
-| Credit management | FI-AR credit management (`F.28`, `FD32`) | SAP Credit Management (FSCM) | Rework credit checks and reports | credit management item (verify) |
+| Finance | `BSIS`, `BSAS`, `GLT0`, `FAGLFLEXT`, `COEP`, … | Universal Journal `ACDOCA`; old tables as compatibility views | Reads still work through views; writes must use the APIs | 2270333 |
+| Inventory management | `MKPF` / `MSEG`, aggregate tables `MARD`, `MCHB`, … | `MATDOC`; old tables via `NSDM_*` compatibility views | Reads work through views; inserts into old tables are wrong | 2206980 |
+| Pricing | `KONV` | `PRCD_ELEMENTS` | `SELECT FROM konv` returns no data; read `PRCD_ELEMENTS` | 2267308 (custom code cookbook: 2220005) |
+| Sales status | `VBUK` / `VBUP` | Status fields moved into `VBAK`, `VBAP`, `LIKP`, `LIPS`, `VBRK` | Replace reads of `VBUK`/`VBUP` with the header/item tables | 2267306 (custom code cookbook: 2198647) |
+| Business partner | Customer / vendor master as leading objects | Business partner leading, customer / vendor via CVI | Use BP transaction and APIs; `XD01` / `XK01` are redirected | 2265093 |
+| Material number | `MATNR` 18 characters | 40 characters | Fix fixed-length types, offsets and interfaces | 2267140 |
+| Credit management | FI-AR credit management (`F.28`, `FD32`) | SAP Credit Management (FSCM) | Rework credit checks and reports | 2270544 |
 
 Table-by-table details per module are in `domain/functional/references/fi-co.md`,
 `domain/functional/references/mm.md` and `domain/functional/references/sd.md`.

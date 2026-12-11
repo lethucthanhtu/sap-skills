@@ -64,7 +64,7 @@ SELECT mblnr, mjahr, zeile, bwart, matnr, werks, menge, meins
 | Need | ECC / S/4HANA on-premise | S/4HANA Cloud / ABAP Cloud |
 |---|---|---|
 | Post goods movement | `BAPI_GOODSMVT_CREATE` | released RAP BO `I_MaterialDocumentTP` |
-| Create purchase order | `BAPI_PO_CREATE1` | RAP BO `I_PurchaseOrderTP_2` or the Purchase Order API; the OData V2 version is marked deprecated in SAP Help with an OData V4 successor (verify) |
+| Create purchase order | `BAPI_PO_CREATE1` | RAP BO `I_PurchaseOrderTP_2` or the Purchase Order API; the OData V2 version is marked deprecated in SAP Help with an OData V4 successor (deprecated with S/4HANA Cloud 2308 and on-premise 2023) |
 | Change purchase order | `BAPI_PO_CHANGE` | same |
 | Create invoice (LIV) | `BAPI_INCOMINGINVOICE_CREATE1` | RAP BO `I_SupplierInvoiceTP` or the Supplier Invoice API |
 | Read material documents | `MATDOC` | `I_MaterialDocumentHeader_2`, `I_MaterialDocumentItem_2` |

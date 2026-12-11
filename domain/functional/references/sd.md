@@ -79,7 +79,7 @@ SELECT kposn, kschl, kbetr, kwert, waerk
 | Change sales order | `BAPI_SALESORDER_CHANGE` | same |
 | Read sales order | tables above or `BAPI_SALESORDER_GETLIST` | `I_SalesOrder`, `I_SalesOrderItem` |
 | OData V2 | `API_SALES_ORDER_SRV` (verify state on api.sap.com) | |
-| OData V4 | Sales Order (A2X, OData V4) on-premise / Private Edition; `CE_SALESORDER_0001` on Public Edition (verify both) | |
+| OData V4 | Sales Order (A2X, OData V4), API ID `API_SalesOrder` in S/4HANA on-premise; `CE_SALESORDER_0001` on Public Edition (verify) | |
 
 Do not post sales documents with `CALL TRANSACTION 'VA01'` when a BAPI or API exists.
 

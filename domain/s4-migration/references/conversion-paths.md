@@ -85,5 +85,5 @@ available; there is no `LTMOM`.
 |---|---|
 | End of mainstream and extended maintenance for SAP ERP 6.0 | SAP's maintenance strategy page / SAP Note on Business Suite 7 maintenance |
 | Compatibility-scope items and their usage-right end dates | SAP Note 2269324 (compatibility scope matrix) |
-| Readiness Check collector notes | SAP Readiness Check help (collector note, e.g. 2913617 (verify)) |
+| Readiness Check collector notes | SAP Readiness Check help (central note 2913617 for SAP S/4HANA) |
 | Minimum EHP and database for a one-step conversion | conversion guide of the target release |

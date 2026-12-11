@@ -26,7 +26,7 @@ SAP's custom code recommendations are collected in SAP Note 2190420. The check c
 |---|---|---|
 | `SCMON` (ABAP Call Monitor) | Which custom objects run in production and who calls them | production system, run for months to cover period-end and year-end |
 | `SUSG` (usage data aggregation) | Aggregates SCMON data so it can be exported to the analysis system | production system |
-| Custom Code Migration app | Combines usage data and ATC findings, supports scoping and decommissioning | SAP BTP ABAP environment or S/4HANA (verify current availability) |
+| Custom Code Migration app | Combines usage data and ATC findings, supports scoping and decommissioning | SAP BTP ABAP environment or S/4HANA 1809 and later |
 
 Usage data covers only code that ran while monitoring was on; confirm rarely used programs
 (year-end, audit) with the business before deleting them.
@@ -35,9 +35,9 @@ Usage data covers only code that ran while monitoring was on; confirm rarely use
 
 - Set up a central check system (a current S/4HANA or SAP BTP ABAP environment) with an RFC
   connection to each system to check. The checked system needs only the RFC stubs from the
-  notes listed in the setup note (SAP Note 2436688 (verify)).
+  notes listed in the setup note (SAP Note 2436688, recommended notes for the S/4HANA custom code checks).
 - Use the check variant `S4HANA_READINESS_<release>` that matches the target release, for
-  example `S4HANA_READINESS_2023` (verify the variant name for the release).
+  example `S4HANA_READINESS_2023`; SAP Note 2485726 has the release information.
 - Findings point to the simplification item note. Many have ADT quick fixes (for example
   missing `ORDER BY` before `READ TABLE ... BINARY SEARCH` on HANA, field length extensions).
 

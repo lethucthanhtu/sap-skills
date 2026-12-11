@@ -24,7 +24,7 @@ read by SD, MM and FI. In S/4HANA they are created through the BP roles and sync
 |---|---|
 | `CVI_CUST_LINK` | customer (`KUNNR`) ↔ business partner (`PARTNER_GUID`) |
 | `CVI_VEND_LINK` | vendor (`LIFNR`) ↔ business partner (`PARTNER_GUID`) |
-| `CVI_CUST_CT_LINK` / `CVI_VEND_CT_LINK` | contact persons ↔ BP relationship (verify) |
+| `CVI_CUST_CT_LINK` / `CVI_VEND_CT_LINK` | customer/vendor contact person (`PARNR`) ↔ main BP (`PARTNER_GUID`) and contact-person BP (`PERSON_GUID`) |
 
 `BUT000` carries both `PARTNER` (BP number) and `PARTNER_GUID`; join on the GUID.
 
@@ -44,7 +44,7 @@ customer/vendor → BP before the conversion and BP → customer/vendor after it
 |---|---|
 | `CVI_COCKPIT` | guides the CVI conversion: preparation, synchronization, status |
 | `MDS_LOAD_COCKPIT` | mass synchronization of customers/vendors into business partners |
-| `MDS_PPO2` | post-processing of synchronization errors (verify) |
+| `MDS_PPO2` | post-processing of synchronization errors |
 | `BP` | business partner maintenance |
 
 ## 3. Business Partner Tables
@@ -52,12 +52,12 @@ customer/vendor → BP before the conversion and BP → customer/vendor after it
 | Table | Content |
 |---|---|
 | `BUT000` | central data (category, name, grouping) |
-| `BUT020` / `BUT021_FS` | address assignments (verify) |
+| `BUT020` / `BUT021_FS` | addresses (`BUT020`) and address usages (`BUT021_FS`) |
 | `ADRC` | address data (shared address management) |
 | `BUT100` | BP roles |
 | `BUT0ID` | identification numbers |
-| `BUT050` | BP relationships, e.g. contact person (verify) |
-| `DFKKBPTAXNUM` | tax numbers (verify) |
+| `BUT050` | BP relationships, e.g. contact person |
+| `DFKKBPTAXNUM` | tax numbers |
 
 ## 4. BP Interfaces
 
@@ -95,5 +95,5 @@ These tables keep their names in S/4HANA. Changes are in the process:
 | Need | ECC / S/4HANA on-premise | Cloud |
 |---|---|---|
 | Create production order | `BAPI_PRODORD_CREATE` | released RAP BO `I_ProductionOrderTP` |
-| Confirm operation | `BAPI_PRODORDCONF_CREATE_TT` | released confirmation API (verify) |
-| Planned order | `BAPI_PLANNEDORDER_CREATE` | released Planned Order API (verify) |
+| Confirm operation | `BAPI_PRODORDCONF_CREATE_TT` | released RAP BO `I_ProductionOrdConfirmationTP` |
+| Planned order | `BAPI_PLANNEDORDER_CREATE` | released RAP BO `I_PlannedOrderTP` |
