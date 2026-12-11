@@ -145,9 +145,9 @@ All matched files use Prettier code style!
 └─────────┴──────────────────────────┴───────┴─────────┘
 ✔ built 1 claude.ai skill zip(s) in dist/claude-ai/
 npm run check exit=0
-Validating marketplace manifest: C:\Users\lethu\orca\workspaces\sap-skills\sap-skills-latest\.claude-plugin\marketplace.json
+Validating marketplace manifest: <worktree>\.claude-plugin\marketplace.json
 
-Plugin directory checks for C:\Users\lethu\orca\workspaces\sap-skills\sap-skills-latest. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+Plugin directory checks for <worktree>. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
 
 ⚠ Found 1 plugin directory warning:
 
