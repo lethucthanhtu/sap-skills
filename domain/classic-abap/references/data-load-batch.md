@@ -65,7 +65,7 @@ lt_bdc = VALUE #(
   ( fnam = 'BDC_OKCODE' fval = '=SAVE' ) ).
 
 ls_opt-dismode  = 'N'.     " no screens
-ls_opt-updmode  = 'S'.     " synchronous update (component name: verify in SE11, see below)
+ls_opt-updmode  = 'S'.     " synchronous update (DDIC component name UPDMODE, see below)
 ls_opt-defsize  = abap_true.
 ls_opt-racommit = abap_true.   " COMMIT WORK does not end the transaction
 
@@ -88,9 +88,9 @@ Facts from the ABAP keyword documentation:
 - `BDCDATA` fields: `PROGRAM`, `DYNPRO`, `DYNBEGIN` (`'X'` starts a new screen), `FNAM`, `FVAL`.
   `FNAM` can also hold the control names `BDC_OKCODE` (function code) and `BDC_CURSOR`
   (cursor position).
-- `CTU_PARAMS` components include `DISMODE`, the update mode, `CATTMODE`, `DEFSIZE`, `RACOMMIT`,
-  `NOBINPT`, `NOBIEND`. The 7.52 keyword documentation spells the update-mode component
-  `UPMODE`, while the DDIC structure is commonly `UPDMODE`: check `CTU_PARAMS` in `SE11` (verify).
+- `CTU_PARAMS` components include `DISMODE`, `UPDMODE` (the update mode), `CATTMODE`, `DEFSIZE`,
+  `RACOMMIT`, `NOBINPT`, `NOBIEND`. The keyword documentation table spells the update-mode
+  component `UPMODE`, while the DDIC structure `CTU_PARAMS` has `UPDMODE`; use the DDIC name.
 - Display mode (`MODE` or `DISMODE`): `A` all screens, `E` only on error, `N` no screens, `P` no
   screens but debugging possible. In mode `N`, a breakpoint ends processing with `sy-subrc` 1001.
 - Update mode (`UPDATE` or `UPDMODE`): `A` asynchronous, `S` synchronous, `L` local.
@@ -111,9 +111,10 @@ Rules:
 ## 4. Batch input sessions
 
 - Build a session with `BDC_OPEN_GROUP`, one `BDC_INSERT` per transaction (`tcode` + `BDCDATA`),
-  and `BDC_CLOSE_GROUP` (verify parameter names in `SE37`).
-- Sessions are processed in `SM35` (online or in the background, by `RSBDCSUB` as a job,
-  verify); errors stay in the session for reprocessing, and the log is kept.
+  and `BDC_CLOSE_GROUP` (`BDC_OPEN_GROUP` takes `GROUP` and `USER`; `BDC_INSERT` takes `TCODE` and
+  table `DYNPROTAB`).
+- Sessions are processed in `SM35` (online or in the background, by `RSBDCSUB` as a job);
+  errors stay in the session for reprocessing, and the log is kept.
 - Sessions update synchronously, so each transaction completes before the next starts.
 - Use sessions when users must correct errors interactively; use `CALL TRANSACTION` when the
   program handles errors itself.
@@ -140,7 +141,7 @@ DATA lv_file TYPE string.
 lv_file = lv_dir && '/' && lv_name.        " absolute path, built from a trusted directory
 
 CALL FUNCTION 'AUTHORITY_CHECK_DATASET'
-  EXPORTING  activity = sabc_act_read     " (verify constant names, e.g. sabc_act_read)
+  EXPORTING  activity = sabc_act_read     " constants from type pool SABC
              filename = lv_file
   EXCEPTIONS no_authority = 1
              activity_unknown = 2
@@ -171,7 +172,7 @@ Facts and rules (ABAP keyword documentation):
   exception. Further checks come from table `SPTH` with authorization object `S_PATH`.
 - Use absolute paths. Never build a path from user input without validation: a value such as
   `../../` gives directory traversal. Map user choices to logical file names (`FILE`,
-  `FILE_GET_NAME`, verify) or validate against an allowed directory.
+  `FILE_GET_NAME`) or validate against an allowed directory.
 - Use `AL11` to view directories; the operating-system user of the application server must have
   the file permissions.
 - In a job, the file is on the application server that runs the job; with several servers use a
@@ -196,7 +197,7 @@ CALL FUNCTION 'SPBT_INITIALIZE'
              free_pbt_wps   = lv_free
   EXCEPTIONS invalid_group_name = 1 internal_error = 2 pbt_env_already_initialized = 3
              currently_no_resources_avail = 4 no_pbt_resources_found = 5
-             cant_init_different_pbt_groups = 6 OTHERS = 7.   " (verify exception names)
+             cant_init_different_pbt_groups = 6 OTHERS = 7.
 
 LOOP AT lt_packages INTO DATA(ls_package).
   DATA(lv_task) = |TASK{ sy-tabix }|.               " max. 32 characters, unique
@@ -213,7 +214,7 @@ LOOP AT lt_packages INTO DATA(ls_package).
   ENDIF.
 ENDLOOP.
 
-WAIT FOR ASYNCHRONOUS TASKS UNTIL gv_done >= lines( lt_packages ) UP TO 600 SECONDS.  " (verify syntax)
+WAIT FOR ASYNCHRONOUS TASKS UNTIL gv_done >= lines( lt_packages ) UP TO 600 SECONDS.
 ```
 
 ```abap

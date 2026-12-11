@@ -194,11 +194,12 @@ cl_salv_gui_table_ida=>create( iv_table_name = 'SFLIGHT' )->fullscreen( )->displ
   there is `create_for_cds_view( iv_cds_view_name = ... )` (verify the method name and parameter
   in your release).
 - Restrict the data with the selection-screen ranges on the IDA object (select options /
-  condition factory) instead of selecting into an internal table first (verify the exact
-  method names, for example `set_select_options`, in your release).
+  condition factory) instead of selecting into an internal table first (for example
+  `set_select_options`).
 - Demo program: `SALV_IDA_DISPLAY_DATA_SIMPLE` (and other `SALV_IDA_*` demos in the system).
-- IDA is read-only and needs a database that supports it (HANA, and other databases with
-  restrictions; verify for non-HANA ECC).
+- IDA is read-only. It also runs on non-HANA databases, but then the data is loaded to the ABAP
+  server and paging and services run there, so check `CL_SALV_GUI_TABLE_IDA=>db_capabilities` and
+  cap the rows with `set_maximum_number_of_rows`.
 
 ## 7. Background execution
 

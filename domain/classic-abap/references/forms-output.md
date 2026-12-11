@@ -36,8 +36,8 @@ before naming a class.
   `OPEN_FORM`, `START_FORM`, `WRITE_FORM` (text element per window), `END_FORM`, `CLOSE_FORM`.
 - Only maintain. Typical tasks: add a field to a window (`&STRUCT-FIELD&`), add a text element,
   or call a subroutine with `PERFORM ... IN PROGRAM ... USING ... CHANGING` from the form.
-- Migration path: Smart Forms can import a SAPscript form (migration function in `SMARTFORMS`,
-  verify), but for a redesign go to Adobe Forms.
+- Migration path: Smart Forms can import a SAPscript form (menu Utilities > Migrate SAPscript
+  form in `SMARTFORMS`), but for a redesign go to Adobe Forms.
 
 ## 3. Smart Forms
 
@@ -47,7 +47,7 @@ before naming a class.
 ```abap
 DATA lv_fm TYPE rs38l_fnam.
 
-CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'            " (verify signature in your system)
+CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'
   EXPORTING  formname           = 'ZSF_INVOICE'
   IMPORTING  fm_name            = lv_fm
   EXCEPTIONS no_form            = 1
@@ -59,10 +59,10 @@ IF sy-subrc <> 0.
 ENDIF.
 
 CALL FUNCTION lv_fm
-  EXPORTING  control_parameters = ls_control        " SSFCTRLOP: no_dialog, preview, getotf (verify)
-             output_options     = ls_options        " SSFCOMPOP: tddest (printer), tdimmed ... (verify)
+  EXPORTING  control_parameters = ls_control        " SSFCTRLOP: no_dialog, preview, getotf
+             output_options     = ls_options        " SSFCOMPOP: tddest (printer), tdimmed ...
              is_header          = ls_header         " your own form interface parameters
-  IMPORTING  job_output_info    = ls_job_info       " SSFCRESCL, contains OTF when getotf is set (verify)
+  IMPORTING  job_output_info    = ls_job_info       " SSFCRESCL, contains OTF when getotf is set
   EXCEPTIONS formatting_error   = 1
              internal_error     = 2
              send_error         = 3
@@ -85,7 +85,7 @@ Building blocks:
   Designer, integrated in `SFP` on Windows).
 - **Adobe Document Services (ADS)**: renders the PDF. On-premise it runs on an AS Java (or is
   consumed from the cloud as Forms Service by Adobe); without a working ADS connection every call
-  fails. The connection test report `FP_TEST_00` is the usual first check (verify).
+  fails. The connection test report `FP_TEST_00` is the usual first check.
 
 Call sequence (verified against SAP Help, NW 7.31):
 
@@ -94,7 +94,7 @@ DATA: ls_outparams TYPE sfpoutputparams,
       ls_docparams TYPE sfpdocparams,
       lv_fm        TYPE rs38l_fnam.
 
-ls_outparams-nodialog = abap_true.     " (verify field names: nodialog, preview, getpdf, dest, reqnew)
+ls_outparams-nodialog = abap_true.
 ls_outparams-getpdf   = abap_true.
 
 CALL FUNCTION 'FP_JOB_OPEN'
@@ -120,7 +120,7 @@ ls_docparams-country = 'US'.
 CALL FUNCTION lv_fm
   EXPORTING  /1bcdwb/docparams  = ls_docparams
              is_header          = ls_header           " your interface parameters
-  IMPORTING  /1bcdwb/formoutput = ls_formoutput       " FPFORMOUTPUT, field PDF (verify)
+  IMPORTING  /1bcdwb/formoutput = ls_formoutput       " FPFORMOUTPUT, field PDF
   EXCEPTIONS usage_error        = 1
              system_error       = 2
              internal_error     = 3
@@ -166,7 +166,7 @@ Rules:
   application describe which framework is active and whether you can switch (verify per
   application before you design).
 - Form templates are Adobe forms; S/4HANA output control supports form templates with
-  fragment-based content (master form + content form) (verify for your release).
+  fragment-based content (master form + content form).
 - Extensions: custom fields reach the form through the extensibility of the form data provider
   (key user extensibility) rather than by changing SAP programs.
 - Runtime monitoring: the output request item of the business document, and the output
@@ -191,7 +191,7 @@ Rules:
 | Changing the SAP standard form or driver program | Copy to `Z*`, assign the copy in NACE / output customising |
 | `SELECT` statements in form program lines / interface code | Read in the driver class, pass data through the interface |
 | New SAPscript form | Adobe form; output management on S/4HANA |
-| No ADS check when the call raises `system_error` | Test ADS connection first (`FP_TEST_00`, verify) |
+| No ADS check when the call raises `system_error` | Test ADS connection first (`FP_TEST_00`) |
 | Adding NACE output types on S/4HANA where output control is active | Use BRFplus output parameter determination |
 | Proposing Smart Forms for S/4HANA Cloud Public Edition | Not available: cloud output management with Adobe form templates |
 

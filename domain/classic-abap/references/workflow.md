@@ -66,14 +66,16 @@ An ABAP class used in workflow implements `IF_WORKFLOW`, which includes `BI_PERS
 - Business events are raised by the application (change documents, status management, output,
   or own code). Event linkage (`SWE2`) connects them to receivers.
 - From your own code, raise events after the data is saved:
-  - BOR events: `SAP_WAPI_CREATE_EVENT` (verify parameter names: object type, object key,
-    event, container) or `SWE_EVENT_CREATE` (verify).
-  - Class events: `CL_SWF_EVT_EVENT=>RAISE` (verify signature).
-  Both are tied to the current LUW: the event is only delivered after `COMMIT WORK` of the caller.
+  - BOR events: `SAP_WAPI_CREATE_EVENT` (`OBJECT_TYPE`, `OBJECT_KEY`, `EVENT`, table
+    `INPUT_CONTAINER`) or `SWE_EVENT_CREATE`. `SAP_WAPI_CREATE_EVENT` commits by default (`COMMIT_WORK` = `X`); pass
+    space if the caller must control the commit.
+  - Class events: `CL_SWF_EVT_EVENT=>RAISE` (`im_objcateg`, `im_objtype`, `im_event`, `im_objkey`,
+    `im_event_container`).
+  `SWE_EVENT_CREATE` and `CL_SWF_EVT_EVENT=>RAISE` need a `COMMIT WORK` by the caller before the event is delivered.
 - Start conditions (`SWB_COND`) filter which events start a workflow; use them instead of code
-  in a check function module where possible (verify the transaction in your release).
+  in a check function module where possible.
 - Troubleshooting: switch on the event trace (`SWELS`), reproduce, display it in `SWEL`. Events
-  delivered with errors are in the event queue (`SWEQADM`, verify).
+  delivered with errors are in the event queue (`SWEQADM`).
 
 ## 5. Starting a workflow from ABAP
 
@@ -116,7 +118,7 @@ ENDIF.
   is not a possible agent never receives the work item, whatever the rule returns.
 - **Responsible agents** come from the step: expression, organisational object, or a rule.
 - Rules (`PFAC`): responsibilities (maintained values) or a function module with the standard rule
-  interface (verify the interface in your release). Return no agent → the step goes to error or to
+  interface (table parameters `AC_CONTAINER` and `ACTOR_TAB`). Return no agent → the step goes to error or to
   all possible agents, depending on the setting "terminate if rule resolution has no result".
 - **Excluded agents** remove someone (for example the requester) from the result.
 - Substitution is maintained by users in the inbox (`SBWP`) or centrally.
@@ -128,10 +130,10 @@ ENDIF.
 | `SWU3` | Automatic workflow customising (runtime user, RFC destination, prefixes); run once per system/client and check all green |
 | `SBWP` | Business Workplace (classic inbox); in S/4HANA users typically use My Inbox (Fiori) |
 | `SWI1` | Work item selection (technical view, by ID, type, date) |
-| `SWI2_FREQ`, `SWI5` | Work item frequency, workload by organisational object (verify) |
+| `SWI2_FREQ`, `SWI5` | Work items per task, workload analysis |
 | `SWIA` | Process work item as administrator (forward, complete, restart) |
-| `SWPR` | Restart workflows after error (verify) |
-| `SWIE`, `SWI2_DEAD` | Work items with errors / missed deadlines (verify) |
+| `SWPR` | Restart workflows after error |
+| `SWI2_DIAG`, `SWI2_DEAD` | Diagnosis of workflows with errors / work items with monitored deadlines |
 | `SWEL`, `SWELS`, `SWE2` | Event log display, switch trace on/off, event linkage |
 | `SWDD` | Workflow Builder |
 

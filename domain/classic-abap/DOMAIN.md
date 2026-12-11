@@ -34,7 +34,7 @@ do NOT produce reports/dynpros/Smart Forms/BDC — answer with the cloud alterna
 
 | Classic technique | ABAP Cloud / clean-core alternative |
 |---|---|
-| Report + selection screen | Application job (class implementing `IF_APJ_RT_RUN`; older releases use `IF_APJ_DT_EXEC_OBJECT` / `IF_APJ_RT_EXEC_OBJECT`, verify) + job catalog entry and job template, or a RAP action |
+| Report + selection screen | Application job (class implementing `IF_APJ_RT_RUN`; the older `IF_APJ_DT_EXEC_OBJECT` / `IF_APJ_RT_EXEC_OBJECT` pair is legacy and not for new development) + job catalog entry and job template, or a RAP action |
 | ALV list / dynpro screen | Fiori elements app on a RAP BO (`domain/rap/DOMAIN.md`, `domain/fiori-sapui5/DOMAIN.md`) |
 | SAPscript / Smart Forms / SFP in on-prem | Adobe form template via Forms Service by Adobe / output management of S/4HANA Cloud |
 | SAP Business Workflow (SWDD) | Flexible workflow (S/4HANA), SAP Build Process Automation |

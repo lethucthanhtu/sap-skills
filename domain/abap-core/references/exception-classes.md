@@ -48,7 +48,7 @@ cx_root  (abstract — superclass of all exception classes)
         ├── Implicitly declared; explicit RAISING declaration allowed from 7.55
         ├── Propagates automatically through the whole call stack
         ├── Use for: fatal, system-level errors that cannot be recovered
-        ├── some cx_sy_* system exceptions (e.g. resource/memory errors) (verify)
+        ├── some cx_sy_* system exceptions (e.g. cx_sy_export_buffer_no_memory, cx_sy_too_many_files)
         └── Do NOT create custom subclasses of cx_no_check except in special cases
 
 Key methods inherited from cx_root (callable on every exception object):
@@ -61,7 +61,7 @@ Key methods inherited from cx_root (callable on every exception object):
 
 > **Practical advice from Clean ABAP:**
 > Use only `cx_static_check` and `cx_no_check`. Avoid `cx_dynamic_check`: the
-> "converted to cx_no_handler" behavior is hard to debug and brings no clear benefit.
+> "converted to cx_sy_no_handler" behavior is hard to debug and brings no clear benefit.
 
 ---
 
@@ -79,7 +79,7 @@ cx_no_check  — use when:
   ✅ It is a programming error (null pointer, array out of bounds)
   ✅ It is a system/infrastructure error (out of memory, DB unavailable)
   ✅ The exception will propagate through many layers with no sensible handler
-  Examples: system resource errors (verify)
+  Examples: system resource errors
             ZCX_CONFIGURATION_ERROR (missing mandatory config)
 
 cx_dynamic_check  — avoid because:

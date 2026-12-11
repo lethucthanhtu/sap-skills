@@ -41,13 +41,15 @@ ECC (≤ ABAP 7.52):
   ✅ WRITE, SUBMIT, CALL TRANSACTION, AUTHORITY-CHECK
   ✅ Unreleased Function Modules
   ⚠️ INTO @DATA(...), @host escaping: from 7.40 SP08 — check SY-SAPRL / SP level
-  ⚠️ CTE (WITH ... AS): from 7.51 — window expressions (OVER): from 7.54 (not on ECC)
-  ⚠️ cl_abap_testdouble: from 7.40 SP09 (verify) — older systems need hand-written test doubles
+  ⚠️ CTE (WITH ... AS): from 7.51 (not on ECC) — window expressions (OVER) are newer than 7.54: verify in the ABAP keyword docs for your release
+  ⚠️ cl_abap_testdouble: from 7.40 SP10 — older systems need hand-written test doubles
 
-S/4HANA On-Premise 2020/21 (ABAP 7.54/7.56):
+S/4HANA On-Premise 2020/21 (ABAP 7.55/7.56):
   ✅ Full modern ABAP syntax (inline, VALUE, COND, REDUCE, FILTER)
-  ✅ CTE, Window functions, INTO @DATA
-  ✅ cl_abap_testdouble, EML Test Doubles (from 7.56, verify)
+  ✅ CTE, INTO @DATA
+  ⚠️ Window expressions (OVER): do not assume; verify per release
+  ✅ cl_abap_testdouble
+  ⚠️ EML (transactional buffer) test doubles: from 7.57, not yet in 7.55/7.56
   ✅ Both classic and Cloud syntax are allowed
   ⚠️ ABAP Cloud restrictions are not mandatory but recommended
 
