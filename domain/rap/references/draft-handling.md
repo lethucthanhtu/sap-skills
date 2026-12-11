@@ -150,18 +150,16 @@ define table ztravel_d {
 }
 ```
 
-**Draft admin include `SYCH_BDL_DRAFT_ADMIN_INC` contains (verify field list):**
+**Draft admin include `SYCH_BDL_DRAFT_ADMIN_INC` contains:**
 
 | Field | Type | Meaning |
 |---|---|---|
-| `draftentitycreationdatetime` | `UTCLong` | When the draft was created |
-| `draftentitylastchangedatetime` | `UTCLong` | When the draft was last modified |
-| `draftadministrativeuuid` | `sysuuid_x16` | UUID identifying the draft entry |
-| `hasdraftentity` | `abap_bool` | Whether the active instance has a draft |
-| `draftentityoperationcode` | `c(1)` | C = Create draft, U = Update/Edit draft |
-| `inprocessbyuser` | `uname` | User currently holding the lock |
-| `lastchangedbyuser` | `uname` | User who last changed the draft |
-| `enqueuestarttimestamp` | `UTCLong` | Lock start time |
+| `draftentitycreationdatetime` | `sych_bdl_draft_created_at` | When the draft was created |
+| `draftentitylastchangedatetime` | `sych_bdl_draft_last_changed_at` | When the draft was last modified |
+| `draftadministrativedatauuid` | `sych_bdl_draft_admin_uuid` | UUID identifying the draft entry |
+| `hasactiveentity` | `sych_bdl_draft_hasactive` | Whether the draft has a corresponding active instance |
+| `draftentityoperationcode` | `sych_bdl_draft_operation_code` | Operation code maintained by the draft framework |
+| `draftfieldchanges` | `sych_bdl_draft_field_changes` | Field-change information maintained by the draft framework |
 
 > ✅ **Quick fix**: In ADT, after declaring `draft table ztravel_d` in the BDEF,
 > if the table does not exist yet → Quick Fix (Ctrl+1) → **Generate Draft Table** →
@@ -727,7 +725,7 @@ define behavior for Z_I_Travel alias Travel ... {
 CDS Table Entities have no syntax that lets draft persistence be handled directly. You cannot use the `draft table` directive with a CDS Table Entity as the persistence. In addition, CDS Table Entities do not support extensions.
 
 ```abap
-" ⚠️ Limitation (as of Feb 2026 — ABAP 8.16, verify):
+" ⚠️ Limitation (the RAP draft table must be a DDIC database table, per ABAP Keyword Documentation):
 " CDS Table Entity as persistence → still needs a separate classic DDIC draft table
 
 " ❌ This syntax does NOT exist:

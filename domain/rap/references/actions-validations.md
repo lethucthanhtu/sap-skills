@@ -481,7 +481,7 @@ METHOD syncExternalStatus.
 ENDMETHOD.
 ```
 
-> ℹ️ `internal action` has no `result` parameter because it is not exposed to OData (verify).
+> ℹ️ An `internal action` can only be called from within the BO's own behavior pool (not externally, so not exposed to OData).
 > Precheck can NOT be used with `internal` actions.
 
 ---
@@ -694,9 +694,9 @@ Faster than validation (no buffer read needed), but has limitations.
 ```
 Precheck vs Validation:
   Precheck  = runs BEFORE entering the buffer → lightweight, early check
-              Cannot use: READ ENTITIES (buffer has no data yet) (verify)
+              READ ENTITIES IN LOCAL MODE is allowed, but returns the state before the incoming change (use the entities input for new values)
               Can use: SELECT from DB
-              ⚠️ Does not work with draft-enabled BO (precheck runs against the DB, draft data is in the draft table) (verify)
+              ℹ️ Supported with draft-enabled BO (create/update precheck). Draft action Resume needs "with additional implementation" to re-trigger it; update prechecks only see the changed fields (%control) (verify in RAP dev guide: Operation Precheck)
 
   Validation = runs AFTER entering the buffer (on save) → full access to the buffer
                Can use: READ ENTITIES IN LOCAL MODE
@@ -717,7 +717,7 @@ METHODS precheck_deleteWithCheck FOR PRECHECK
 
 " Implementation — precheck create: check customer exists
 METHOD precheck_create.
-  " Precheck: SELECT is allowed, but do NOT use READ ENTITIES
+  " Precheck: SELECT is allowed; READ ENTITIES IN LOCAL MODE is also allowed but returns the state before the incoming change
   DATA lt_custs TYPE SORTED TABLE OF zdmocustomer WITH UNIQUE KEY customer_id.
 
   " Collect all customer IDs
@@ -756,8 +756,9 @@ METHOD precheck_create.
 ENDMETHOD.
 ```
 
-> ⚠️ **Draft limitation**: Precheck does not work with draft-enabled BO because precheck validates against the database, but in a draft scenario, active data is in the database while draft data is in separate draft tables.
-> → For draft-enabled BO: use validation on save (in Prepare) instead of precheck. (verify)
+> ℹ️ **Draft**: Precheck is supported with draft-enabled BO (SAP's own `/DMO/R_Travel_D` uses `create ( precheck ); update ( precheck );`). An edit-draft scenario is treated as an update for the precheck, and `draft action Resume with additional implementation` is needed to re-trigger it. (verify in RAP dev guide: Operation Precheck)
+> ⚠️ **Not called for `IN LOCAL MODE`**: when an operation is accessed with EML `IN LOCAL MODE`, the precheck method is **not** called (ABAP docs ABENBDL_PRECHECK). Prechecks only guard consumer/external requests; never rely on them for calls from your own behavior pool. Precheck also cannot be used for `internal` operations.
+> → To check the full instance state (not only the changed fields), additionally use a validation on save (in Prepare).
 
 ---
 
@@ -882,7 +883,7 @@ ENDMETHOD.
 ### ❌ AP-ACT-01: COMMIT WORK in an action handler
 
 ```abap
-" ❌ WRONG — DUMP: BEHAVIOR_ILLEGAL_STATEMENT (verify)
+" ❌ WRONG — COMMIT WORK is not allowed in RAP handler methods (syntax error, or runtime error BEHAVIOR_ILLEGAL_STATEMENT when reached via called code)
 METHOD acceptTravel.
   ...
   CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'.   " ← DUMP!
@@ -940,14 +941,14 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-ACT-04: Using precheck with draft-enabled BO (verify)
+### ⚠️ AP-ACT-04: Relying on precheck alone to validate draft-enabled BO
 
 ```abap
-" ❌ WRONG — precheck does not detect draft data
+" ❌ WRONG — precheck alone is not enough: it only sees changed fields, not the full draft instance (verify in RAP dev guide: Operation Precheck)
 " BDEF: create ( precheck );   with draft-enabled BO
 METHOD precheck_create.
   " Check customer in the DB — but draft data is in the draft table
-  " → precheck gives inaccurate results with draft
+  " → incomplete checks for draft (unchanged fields, Resume not re-triggering)
 ENDMETHOD.
 
 " ✅ CORRECT — use validation on save with (always) in Prepare
@@ -990,21 +991,21 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-ACT-06: READ ENTITIES in precheck
+### ❌ AP-ACT-06: Using READ ENTITIES in precheck to get the incoming values
 
 ```abap
-" ❌ WRONG — precheck runs BEFORE the buffer, READ ENTITIES has no data
+" ❌ WRONG — precheck runs BEFORE the change is applied, so READ ENTITIES returns the state before the incoming change
 METHOD precheck_create.
-  READ ENTITIES OF z_i_travel IN LOCAL MODE   " ← buffer has no data yet!
+  READ ENTITIES OF z_i_travel IN LOCAL MODE   " ← old state, not the new values from the request
     ENTITY Travel FIELDS ( CustomerId )
     WITH CORRESPONDING #( entities )
     RESULT DATA(lt_travels).
 ENDMETHOD.
 
-" ✅ CORRECT — precheck uses SELECT from the DB or the entities input
+" ✅ CORRECT — precheck uses the entities input for new values and SELECT from the DB for reference data
 METHOD precheck_create.
   LOOP AT entities INTO DATA(ls_entity).
-    " entities = data being created (from request, not buffer)
+    " entities = incoming data from the request (new values, not the buffer state)
     DATA(lv_customer) = ls_entity-CustomerId.
     SELECT SINGLE customer_id FROM zdmocustomer
       WHERE customer_id = @lv_customer
@@ -1049,7 +1050,7 @@ BDEF:
 [ ] Non-factory action has "result [1] $self" if Fiori needs to reload
 [ ] Correct feature control type: (features: instance) vs (features: global)
 [ ] "authorization master ( global, instance )" if using instance feature control
-[ ] Do NOT use precheck with draft-enabled BO
+[ ] Draft-enabled BO: precheck is supported, but also add a validation on save (Prepare) for full-instance checks
 [ ] Internal action is not exposed in the projection
 
 IMPLEMENTATION:
@@ -1057,7 +1058,7 @@ IMPLEMENTATION:
 [ ] Factory action uses mapped (not result)
 [ ] get_instance_features: check requested_features before READ (performance)
 [ ] get_global_features: does not READ instance data — only a system/config check
-[ ] Precheck: use the entities/keys input or SELECT from the DB, not READ ENTITIES
+[ ] Precheck: use the entities/keys input for new values and SELECT from the DB for reference data (READ ENTITIES only returns the state before the change)
 [ ] fc-o-* for operations; fc-f-* for fields — do not mix
 [ ] No COMMIT WORK in the action handler
 
@@ -1070,7 +1071,7 @@ TESTING:
 [ ] Test feature control: select instance with different statuses → verify button states
 [ ] Test factory action: verify the new instance is created and navigated to
 [ ] Test action with parameter: verify %param values are received correctly
-[ ] Test precheck (non-draft): verify invalid instances are blocked before the buffer
+[ ] Test precheck (also with draft): verify invalid instances are blocked before the buffer
 ```
 
 ---
@@ -1090,7 +1091,7 @@ TESTING:
 | SAP Tutorial — Dynamic Feature Control | https://developers.sap.com/tutorials/abap-environment-rap100-dynamic-feature-control.html | get_instance_features full example |
 | SAP Learning — Defining Actions | https://learning.sap.com/courses/building-transactional-apps-with-the-abap-restful-application-programming-model/defining-actions-and-messages | Actions + feature control concepts |
 | SAP Learning — Implementing Feature Control | https://learning.sap.com/courses/building-transactional-apps-with-the-abap-restful-application-programming-model/implementing-dynamic-feature-control | fc-o-disabled/enabled, result parameter |
-| Sachin Artani — Validation & Precheck | https://sachinartani.com/blog/sap-rap-validation-and-precheck | Precheck vs validation, draft limitation |
+| Sachin Artani — Validation & Precheck | https://sachinartani.com/blog/sap-rap-validation-and-precheck | Precheck vs validation |
 | SAP Community — Global Feature Control | https://community.sap.com/t5/application-development-and-automation-blog-posts/global-feature-contron-in-rap-feature-control-in-rap/ba-p/14056926 | get_global_features implementation |
 | SAP Community — Dynamic Feature Control | https://community.sap.com/t5/application-development-and-automation-blog-posts/feature-control-in-rap-dynamic-feature-control-part-2/ba-p/13997487 | Instance feature control patterns |
 | discoveringabap.com — Actions & Feature Control | https://discoveringabap.com/2023/02/27/abap-restful-application-programming-23-actions-and-feature-control/ | Factory/static/internal actions explained |

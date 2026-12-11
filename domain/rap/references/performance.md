@@ -325,7 +325,7 @@ CLASS zcl_travel_ve IMPLEMENTATION.
     " ⚠️ Called N times for N rows — avoid heavy logic!
     LOOP AT in_business_data ASSIGNING FIELD-SYMBOL(<row>).
       DATA(lr_travel) = CAST ztravel( <row>-data ).
-      " (verify: pseudo-code, not valid ABAP dynamic access syntax)
+      " Pseudo-code: the next statement is not valid ABAP access syntax, adapt to your result type
       <row>-data->( zcl_travel_ve_result )->DaysUntilFlight =
         cl_abap_context_info=>get_system_date( ) - lr_travel->begin_date.
     ENDLOOP.

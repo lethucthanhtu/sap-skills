@@ -846,8 +846,8 @@ in `save_modified` causes a `BEHAVIOR_ILLEGAL_STATEMENT` DUMP.
    ⚠️ Use only if you do not need a synchronous result
 
 3. CALL FUNCTION 'BAPI_xxx' DESTINATION 'NONE'
-   → Creates a separate LUW; a COMMIT in that LUW does not affect the RAP LUW
-   ⚠️ Verify the behavior on a real system
+   → The BAPI runs in its own LUW, but a synchronous RFC triggers an implicit database commit in the calling program (ABAP docs: CALL FUNCTION ... DESTINATION), which is not allowed in the RAP modify phase
+   ⚠️ Not a safe workaround inside a RAP transaction; test the behavior on a real system before use
 
 4. Background Processing Framework (BGPF) — S/4HANA 2023 On-Prem+
    → Call the BAPI in a background task, does not block the LUW

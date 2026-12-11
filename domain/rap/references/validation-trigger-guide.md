@@ -456,10 +456,10 @@ ENDMETHOD.
 severity = if_abap_behv_message=>severity-error   " ← error = blocks save
 ```
 
-**Cause 3: strict(2) mode missing → Fiori does not enforce (verify: strict mode adds syntax checks)**
+**Cause 3: strict(2) mode missing → stricter syntax and RAP contract checks are not active**
 
 ```abap
-" With strict(0) or strict(1), some validation behaviors may not be enforced
+" Strict mode adds syntax checks; strict(2) also turns RAP BO contract violations into runtime errors
 " ✅ Make sure the BDEF uses strict(2):
 managed implementation in class zbp_z_i_travel unique;
 strict ( 2 );   " ← required for production
@@ -520,10 +520,10 @@ determination setTotalPrice on save { create; update; }
 " BDEF:
 validation validateDates on save { create; field BeginDate; }
 
-" ❌ WRONG — method name does not match BDEF (case mismatch)
+" ❌ WRONG — the validation name after ~ is not in the BDEF (case alone is not a problem: ABAP names are case-insensitive)
 METHODS:
-  ValidateDates FOR VALIDATE ON SAVE    " ← capital V (verify: ABAP names are not case-sensitive)
-    IMPORTING keys FOR z_i_travel~ValidateDates.
+  ValidateDates FOR VALIDATE ON SAVE    " ← capital V is fine (case-insensitive)
+    IMPORTING keys FOR z_i_travel~ValidateDate.   " ← typo: the BDEF validation is validateDates
 
 " ❌ WRONG — missing FOR VALIDATE ON SAVE keyword
 METHODS:
@@ -660,7 +660,7 @@ Use state messages (%state_area):
   ✅ Unmanaged: check_before_save / finalize
 
 DO NOT use state messages:
-  ❌ Actions (including an action at the projection layer → DUMP) (verify)
+  ❌ Actions (a state message in an action or function added at projection level causes a short dump)
   ❌ Determination on modify (not a state context)
   ❌ Transition messages (e.g. "Order submitted successfully")
      → Use instead: new_message_with_text without %state_area
@@ -758,7 +758,7 @@ define behavior for Z_I_Travel alias Travel ... {
 ### ❌ AP-VAL-04: Using a state message in an action
 
 ```abap
-" ❌ WRONG — state message in an action → DUMP or runtime error (verify)
+" ❌ WRONG — state message in an action (not a state context; short dump if the action is added at projection level)
 METHOD acceptTravel.
   ...
   APPEND VALUE #(

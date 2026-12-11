@@ -172,8 +172,9 @@ define behavior for I_SomeBO ... {
 
 ```abap
 " Create the Append Structure in ADT or SE11
-@AbapCatalog.appendStructureName: 'ZS_PR_ITEM_EXT'   " (verify annotation name)
-extend type EBAN with ZS_PR_ITEM_EXT {
+@EndUserText.label : 'PR item extension'
+@AbapCatalog.enhancement.category : #EXTENSIBLE_CHARACTER_NUMERIC
+extend type eban with zs_pr_item_ext {
   " Custom field with ZZ prefix (mandatory for standard extension)
   zz_custom_region : land1;          " ← use a standard domain if available
   zz_risk_level    : /dmo/risk_level;
@@ -188,7 +189,7 @@ extend type EBAN with ZS_PR_ITEM_EXT {
 ```cds
 // Extend standard interface CDS view
 // Target: same name as the standard interface view (not the projection)
-extend view entity I_PurchaseReqItem with ZX_I_PR_ITEM_EXT {
+extend view entity I_PurchaseReqnItemTP with ZX_I_PR_ITEM_EXT {
   // Map DB extension field → CDS field name
   Eban.zz_custom_region as ZzCustomRegion,
   Eban.zz_risk_level    as ZzRiskLevel
@@ -202,10 +203,10 @@ extend view entity I_PurchaseReqItem with ZX_I_PR_ITEM_EXT {
 
 ```abap
 " BDEF Extension file (New → Other → BDEF Extension in ADT)
-extension using interface I_PurchaseReqItemTP    " ← transactional interface view
+extension using interface I_PurchaseRequisitionTP    " ← released BDEF (root). The item is a child entity of this BDEF: CDS view I_PurchaseReqnItemTP, alias PurchaseRequisitionItem
   implementation in class zbp_x_i_pr_item unique;
 
-extend behavior for PurchaseReqItem {
+extend behavior for PurchaseRequisitionItem {
   " Declare the new field in the behavior extension
   field ( mandatory : create ) ZzCustomRegion;   " ← mandatory on create
   field ( readonly )           ZzRiskLevel;      " ← read-only
@@ -224,7 +225,7 @@ extend behavior for PurchaseReqItem {
 ```cds
 // Extend the metadata extension so the field appears on the UI
 @Metadata.layer: #CUSTOMER
-annotate view I_PurchaseReqItem with {   // (verify: annotate entity vs view; MDE target is usually the projection)
+annotate view I_PurchaseReqnItemTP with {   // (verify: annotate entity vs view; MDE target is usually the projection)
   @UI: {
     lineItem:       [{ position: 200, importance: #HIGH }],
     identification: [{ position: 200 }],
@@ -250,11 +251,11 @@ annotate view I_PurchaseReqItem with {   // (verify: annotate entity vs view; MD
 " Prerequisite: Standard BDEF must have "with validations on save" in the header
 " (checked in Step 3 above)
 
-extension using interface I_PurchaseReqItemTP
+extension using interface I_PurchaseRequisitionTP
   implementation in class zbp_x_i_pr_item unique;
 
 " Extend in the SAME BDEF extension file as the field extension (or create a separate one)
-extend behavior for PurchaseReqItem {
+extend behavior for PurchaseRequisitionItem {
 
   " Add validation
   validation validateCustomRegion on save {
@@ -280,30 +281,30 @@ extend behavior for PurchaseReqItem {
 " (not the standard behavior pool — this is your own class)
 CLASS zbp_x_i_pr_item DEFINITION
   PUBLIC ABSTRACT FINAL
-  FOR BEHAVIOR OF i_purchasereqitemtp.
+  FOR BEHAVIOR OF i_purchaserequisitiontp.
 ENDCLASS.
 
 CLASS zbp_x_i_pr_item IMPLEMENTATION.
 ENDCLASS.
 
 " Local handler
-CLASS lhc_purchasereqitem DEFINITION
+CLASS lhc_purchaserequisitionitem DEFINITION
   INHERITING FROM cl_abap_behavior_handler.
   PRIVATE SECTION.
     METHODS:
       validateCustomRegion FOR VALIDATE ON SAVE
-        IMPORTING keys FOR i_purchasereqitemtp~validateCustomRegion,
+        IMPORTING keys FOR PurchaseRequisitionItem~validateCustomRegion,
 
       setDefaultRegion FOR DETERMINE ON MODIFY
-        IMPORTING keys FOR i_purchasereqitemtp~setDefaultRegion.
+        IMPORTING keys FOR PurchaseRequisitionItem~setDefaultRegion.
 ENDCLASS.
 
-CLASS lhc_purchasereqitem IMPLEMENTATION.
+CLASS lhc_purchaserequisitionitem IMPLEMENTATION.
 
   METHOD validateCustomRegion.
     " ✅ READ standard BO IN LOCAL MODE — same pattern as custom BO
-    READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-      ENTITY PurchaseReqItem
+    READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+      ENTITY PurchaseRequisitionItem
       FIELDS ( PurchaseRequisitionItem ZzCustomRegion )
       WITH CORRESPONDING #( keys )
       RESULT DATA(lt_items)
@@ -314,11 +315,11 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
       APPEND VALUE #(
         %tky        = ls_item-%tky
         %state_area = 'Z_VALIDATE_REGION'
-      ) TO reported-purchasereqitem.
+      ) TO reported-purchaserequisitionitem.
 
       " Validate custom field
       IF ls_item-ZzCustomRegion IS INITIAL.
-        APPEND VALUE #( %tky = ls_item-%tky ) TO failed-purchasereqitem.
+        APPEND VALUE #( %tky = ls_item-%tky ) TO failed-purchaserequisitionitem.
         APPEND VALUE #(
           %tky               = ls_item-%tky
           %state_area        = 'Z_VALIDATE_REGION'
@@ -326,7 +327,7 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
           %msg = new_message_with_text(
             severity = if_abap_behv_message=>severity-error
             text     = 'Custom Region is required for procurement items' )
-        ) TO reported-purchasereqitem.
+        ) TO reported-purchaserequisitionitem.
       ELSE.
         " Check region exists in Z-table
         SELECT SINGLE FROM zregion_config
@@ -334,7 +335,7 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
           WHERE region_id = @ls_item-ZzCustomRegion
           INTO @DATA(lv_region).
         IF sy-subrc <> 0.
-          APPEND VALUE #( %tky = ls_item-%tky ) TO failed-purchasereqitem.
+          APPEND VALUE #( %tky = ls_item-%tky ) TO failed-purchaserequisitionitem.
           APPEND VALUE #(
             %tky               = ls_item-%tky
             %state_area        = 'Z_VALIDATE_REGION'
@@ -342,21 +343,21 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
             %msg = new_message_with_text(
               severity = if_abap_behv_message=>severity-error
               text     = |Region { ls_item-ZzCustomRegion } does not exist| )
-          ) TO reported-purchasereqitem.
+          ) TO reported-purchaserequisitionitem.
         ENDIF.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD setDefaultRegion.
-    READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-      ENTITY PurchaseReqItem
+    READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+      ENTITY PurchaseRequisitionItem
       FIELDS ( PurchaseRequisitionItem Plant ZzCustomRegion )
       WITH CORRESPONDING #( keys )
       RESULT DATA(lt_items).
 
     " Set default region based on Plant if not filled
-    DATA lt_update TYPE TABLE FOR UPDATE i_purchasereqitemtp\\PurchaseReqItem.
+    DATA lt_update TYPE TABLE FOR UPDATE i_purchaserequisitiontp\PurchaseRequisitionItem.
     LOOP AT lt_items INTO DATA(ls_item).
       CHECK ls_item-ZzCustomRegion IS INITIAL.
       " Derive region from plant
@@ -372,8 +373,8 @@ CLASS lhc_purchasereqitem IMPLEMENTATION.
     ENDLOOP.
 
     CHECK lt_update IS NOT INITIAL.
-    MODIFY ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-      ENTITY PurchaseReqItem
+    MODIFY ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+      ENTITY PurchaseRequisitionItem
       UPDATE FIELDS ( ZzCustomRegion )
       WITH lt_update
       REPORTED DATA(reported_inner).
@@ -387,10 +388,12 @@ ENDCLASS.
 
 ```abap
 " If the standard BO is draft-enabled and the Prepare action is 'extensible':
-" No need to declare anything in the extension's Prepare —
-" validations/determinations in the extension are automatically added to Prepare (verify)
-" IF the standard BDEF has:
+" extension validations/determinations are NOT added to Prepare automatically —
+" list them explicitly in the extension BDEF:
+"   extend draft determine action Prepare { validation zz_checkX; }
+" This is only allowed IF the standard BDEF has:
 "   draft determine action Prepare extensible { ... }
+" (ABAP keyword docs: ABENBDL_DRAFT_ACTION_EXT)
 "
 " ⚠️ Verify in the standard BDEF — if Prepare is not extensible →
 "    your validation will NOT fire when the user presses Save in the draft app
@@ -406,7 +409,7 @@ ENDCLASS.
 " Prerequisite: The standard BDEF entity body must have the "extensible" keyword
 " Verify: define behavior for I_PurchaseRequisitionTP ... extensible { ... }
 
-extension using interface I_PurchaseReqTP   " (verify name: I_PurchaseRequisitionTP above)
+extension using interface I_PurchaseRequisitionTP
   implementation in class zbp_x_i_purchasereq unique;
 
 extend behavior for PurchaseRequisition {
@@ -427,24 +430,24 @@ CLASS lhc_purchasereq DEFINITION
   PRIVATE SECTION.
     METHODS:
       approveCustom FOR MODIFY
-        IMPORTING keys FOR ACTION i_purchasereqtp~approveCustom RESULT result,
+        IMPORTING keys FOR ACTION i_purchaserequisitiontp~approveCustom RESULT result,
 
       rejectWithReason FOR MODIFY
-        IMPORTING keys FOR ACTION i_purchasereqtp~rejectWithReason RESULT result.
+        IMPORTING keys FOR ACTION i_purchaserequisitiontp~rejectWithReason RESULT result.
 ENDCLASS.
 
 CLASS lhc_purchasereq IMPLEMENTATION.
 
   METHOD approveCustom.
     " Read current state
-    READ ENTITIES OF i_purchasereqtp IN LOCAL MODE
+    READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
       ENTITY PurchaseRequisition
       FIELDS ( PurchaseRequisition PurchaseRequisitionType ZzApprovalStatus )
       WITH CORRESPONDING #( keys )
       RESULT DATA(lt_prs).
 
     " Update custom approval status field
-    MODIFY ENTITIES OF i_purchasereqtp IN LOCAL MODE
+    MODIFY ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
       ENTITY PurchaseRequisition
       UPDATE FIELDS ( ZzApprovalStatus )
       WITH VALUE #( FOR pr IN lt_prs
@@ -454,7 +457,7 @@ CLASS lhc_purchasereq IMPLEMENTATION.
     reported = CORRESPONDING #( DEEP reported_mod ).
 
     " Build result
-    READ ENTITIES OF i_purchasereqtp IN LOCAL MODE
+    READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
       ENTITY PurchaseRequisition ALL FIELDS
       WITH CORRESPONDING #( keys )
       RESULT DATA(lt_result).
@@ -489,7 +492,8 @@ ENDCLASS.
 @EndUserText.label: 'PR Item Attachment'
 define table zpritm_attach {
   key client     : abap.clnt not null;
-  key pr_item_id : ebeln not null;    " FK to parent (verify: PR number is BANFN/BNFPO, EBELN is the PO number)
+  key pr_number  : banfn not null;    " FK to parent PR (BANFN; EBELN would be the PO number)
+  key pr_item    : bnfpo not null;    " FK to PR item (BNFPO) — the EBAN key is BANFN + BNFPO
   key attach_id  : sysuuid_x16 not null;
   file_name      : string;
   mime_type      : string;
@@ -504,7 +508,8 @@ define table zpritm_attach {
 define view entity ZI_PrItemAttachment
   as select from zpritm_attach
 {
-  key pr_item_id  as PrItemId,
+  key pr_number   as PurchaseRequisition,
+  key pr_item     as PurchaseRequisitionItem,
   key attach_id   as AttachId,
       file_name   as FileName,
       mime_type   as MimeType,
@@ -514,11 +519,11 @@ define view entity ZI_PrItemAttachment
 
 ```abap
 " Step 3: BDEF Extension — define new child node + behavior-enable association
-extension using interface I_PurchaseReqItemTP
+extension using interface I_PurchaseRequisitionTP
   implementation in class zbp_x_i_pritem_node unique;
 
 " Extend parent to add association to new child
-extend behavior for PurchaseReqItem {
+extend behavior for PurchaseRequisitionItem {
   " Behavior-enable association to new child node
   association _ZAttachments { create; with draft; }
 }
@@ -527,11 +532,11 @@ extend behavior for PurchaseReqItem {
 define behavior for ZI_PrItemAttachment alias PrAttachment
   persistent table zpritm_attach
   draft table zpritm_attach_d      " ← if parent is draft-enabled
-  lock dependent by _PurchaseReqItem
-  authorization dependent by _PurchaseReqItem
-  etag dependent by _PurchaseReqItem
+  lock dependent by _PurchaseRequisitionItem
+  authorization dependent by _PurchaseRequisitionItem
+  etag dependent by _PurchaseRequisitionItem
 {
-  field ( readonly ) PrItemId, AttachId;
+  field ( readonly ) PurchaseRequisition, PurchaseRequisitionItem, AttachId;
   field ( mandatory ) FileName, MimeType;
 
   update;
@@ -590,15 +595,15 @@ In an extension, use EML with the **name of the standard interface BO** — not 
 
 ```abap
 " ✅ CORRECT — use the standard BO name in EML
-READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE   " ← standard BO interface name
-  ENTITY PurchaseReqItem
+READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE   " ← standard BO interface name
+  ENTITY PurchaseRequisitionItem
   FIELDS ( PurchaseRequisitionItem Plant ZzCustomRegion )
   WITH CORRESPONDING #( keys )
   RESULT DATA(lt_items).
 
 " ✅ CORRECT — MODIFY standard BO IN LOCAL MODE
-MODIFY ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-  ENTITY PurchaseReqItem
+MODIFY ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+  ENTITY PurchaseRequisitionItem
   UPDATE FIELDS ( ZzCustomRegion )
   WITH VALUE #( ( %tky = ls_item-%tky ZzCustomRegion = 'EU' ) )
   REPORTED DATA(reported).
@@ -611,8 +616,8 @@ READ ENTITIES OF zx_i_pr_item_ext IN LOCAL MODE ...   " ← extension view, not 
 
 ```abap
 " Read Schedule Lines of a PR Item (child entity of the standard BO)
-READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-  ENTITY PurchaseReqItem
+READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+  ENTITY PurchaseRequisitionItem
   BY \_ScheduleLine                " ← standard association name (see BDEF)
   FIELDS ( ScheduleLine DeliveryDate OrderQuantity )
   WITH CORRESPONDING #( keys )
@@ -623,8 +628,8 @@ READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
 
 ```abap
 " Standard BO is draft-enabled → always use %tky (not %key)
-MODIFY ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-  ENTITY PurchaseReqItem
+MODIFY ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+  ENTITY PurchaseRequisitionItem
   UPDATE FIELDS ( ZzCustomRegion )
   WITH VALUE #( FOR key IN keys
                 ( %tky           = key-%tky   " ← %tky includes %is_draft
@@ -709,8 +714,8 @@ ENDMETHOD.
 
 " ✅ CORRECT
 METHOD validateCustomRegion.
-  READ ENTITIES OF i_purchasereqitemtp IN LOCAL MODE
-    ENTITY PurchaseReqItem
+  READ ENTITIES OF i_purchaserequisitiontp IN LOCAL MODE
+    ENTITY PurchaseRequisitionItem
     FIELDS ( ZzCustomRegion )
     WITH CORRESPONDING #( keys )
     RESULT DATA(lt_items).
@@ -728,7 +733,7 @@ READ ENTITIES OF zx_i_pr_item_ext ...     " ← extension view
 MODIFY ENTITIES OF z_my_ext_view ...      " ← custom view
 
 " ✅ CORRECT — use the standard interface BO name
-READ ENTITIES OF i_purchasereqitemtp ...  " ← standard BO
+READ ENTITIES OF i_purchaserequisitiontp ...  " ← standard BO
 ```
 
 ---
@@ -754,7 +759,7 @@ Package: ZEXT_BEH_PKG (custom development package)
 
 " ❌ WRONG — validation extension is declared but the standard Prepare
 " is not extensible → the validation does not fire when the user presses Save
-extend behavior for PurchaseReqItem {
+extend behavior for PurchaseRequisitionItem {
   validation validateCustomRegion on save { create; field ZzCustomRegion; }
 }
 " → check standard BDEF: draft determine action Prepare extensible { ... }

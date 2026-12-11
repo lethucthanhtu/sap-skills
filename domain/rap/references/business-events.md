@@ -43,7 +43,7 @@ Key characteristics:
   ✅ Stable API — event definition versioned, upgrade-safe
   ✅ Native RAP — defined in BDEF, raised via EML
   ✅ Dual consumption — local (same system) + remote (Event Mesh, BTP)
-  ✅ Available since S/4HANA 2022 On-Prem and BTP ABAP Environment (verify)
+  ✅ Available since S/4HANA 2022 On-Prem and BTP ABAP Environment
 
 When to use:
   → Trigger a follow-up process after the BO state changes
@@ -94,11 +94,11 @@ When to use:
 | Raise entity event | ❌ | ❌ | ✅ | ✅ | ✅ |
 | Local consumption | ❌ | ❌ | ✅ | ✅ | ✅ |
 | Remote (Event Mesh) | ❌ | ❌ | ✅ (SAP Event Mesh) | ✅ | ✅ |
-| Event in child node | ❌ | ❌ | ✅ (2023+, verify) | ✅ | ✅ |
+| Event in child node | ❌ | ❌ | ✅ (ABAP 7.96+; check On-Prem release) | ✅ | ✅ |
 | Event in extension | ❌ | ❌ | ✅ | ✅ | ✅ |
 
 > ⚠️ **Pre-2023 On-Prem**: Events can only be declared on the **root node** of the BDEF.
-> From S/4HANA 2023+ (verify; ABAP release news lists child-entity events in 796 / 2405 and 816): events can be declared on **any entity** in the composition tree.
+> From ABAP release 7.96 (BTP ABAP Environment 2405; ABAP release news ABENNEWS-796): events can be declared on **any entity** in the composition tree (child entities). The matching S/4HANA On-Prem release is not stated in the ABAP docs; check the release news of your system.
 > Source: https://community.sap.com/t5/technology-blog-posts-by-sap/step-by-step-implementation-of-customer-defined-events-in-business-event/ba-p/14056091
 
 ---
@@ -182,7 +182,7 @@ event OrderCreated;
 " Data event (sends key + extra fields from the abstract entity)
 event OrderStatusChanged parameter Z_A_OrderStatusParam;
 
-" Event in a child entity (S/4HANA 2023+, verify)
+" Event in a child entity (ABAP 7.96+ / BTP 2405; check On-Prem release)
 define behavior for Z_I_OrderItem alias OrderItem ... {
   ...
   " Event on a child → raised with the child's key
@@ -699,7 +699,7 @@ DATA EVENT (with parameter — abstract entity):
 
 ## 14. Monitor and Debug Events
 
-### On-Premise: `/IWXBE/EVENT_MONITOR` (verify)
+### On-Premise: `/IWXBE/EVENT_MONITOR`
 
 ```
 Transaction: /IWXBE/EVENT_MONITOR
@@ -840,17 +840,17 @@ ENDMETHOD.
 
 ---
 
-### ❌ AP-EVT-05: Declaring an event on a child entity in a pre-2023 system
+### ❌ AP-EVT-05: Declaring an event on a child entity before ABAP 7.96 / BTP 2405
 
 ```abap
-" ❌ WRONG — S/4HANA On-Prem 2022 does not support events on a child node
+" ❌ WRONG — before ABAP 7.96 (BTP ABAP Environment 2405) events on a child node are not supported; check your On-Prem release
 define behavior for Z_I_BookingItem alias BookingItem ... {
-  event ItemCancelled;   " ← does not compile on 2022 On-Prem
+  event ItemCancelled;   " ← does not compile before ABAP 7.96 / BTP 2405
 }
 
-" ✅ CORRECT — pre-2023: declare all events on the ROOT node
+" ✅ CORRECT — before ABAP 7.96 / BTP 2405: declare all events on the ROOT node
 define behavior for Z_I_Travel alias Travel ... {
-  " Events for child entities must be declared on the root before 2023
+  " Events for child entities must be declared on the root before ABAP 7.96 / BTP 2405
   event ItemCancelled parameter Z_A_ItemCancel;   " ← workaround
 }
 ```
@@ -909,7 +909,7 @@ LOCAL CONSUMPTION:
 
 ENVIRONMENT:
 [ ] S/4HANA 2022+ On-Prem or BTP ABAP Environment
-[ ] Events on a child entity: only from S/4HANA 2023+ (verify)
+[ ] Events on a child entity: only from ABAP 7.96 / BTP 2405 (check your On-Prem release)
 [ ] Monitor: /IWXBE/EVENT_MONITOR (On-Prem) after testing
 ```
 
