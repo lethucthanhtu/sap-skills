@@ -241,7 +241,7 @@ Last verified: 2025
 | AMDP Cheat Sheet (GitHub) | https://github.com/SAP-samples/abap-cheat-sheets (AMDP file) |
 | HANA Cloud — What's New | https://help.sap.com/whats-new/0e0c8a4e95f2449a9558cab32b2a5527 |
 | HDI (HANA Deployment Infrastructure) | https://help.sap.com/docs/SAP_HANA_PLATFORM/3823b0f33420468ba5f1cf7f59bd6bd9/3ef0ee9da11440e4b01708455b8497a9.html |
-| HANA Academy (YouTube) | https://www.youtube.com/@SAPHANAacademy |
+| HANA Academy sample code (GitHub; the YouTube channel closed end of 2023) | https://github.com/saphanaacademy |
 
 ---
 
