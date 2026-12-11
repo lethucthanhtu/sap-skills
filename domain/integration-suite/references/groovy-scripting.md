@@ -28,7 +28,7 @@ reference it from the iFlow, instead of copying code between iFlows.
 | 1.1 | Groovy 2.4.21 |
 | 2.0 | Groovy 4.0.29 |
 
-- SAP Help ("Define a Local Script Step") states that the Java 8 standard libraries can be used; check the current runtime version for your tenant (verify).
+- SAP Help ("Define a Local Script Step") states that the Java 8 standard libraries can be used; check the current runtime version for your tenant.
 - Check the runtime from inside a script: `groovy.lang.GroovySystem.getVersion()`.
 - Groovy 4 moved several packages (for example `groovy.util.XmlSlurper` became
   `groovy.xml.XmlSlurper`). Re-test scripts when you raise the step version.
@@ -234,8 +234,9 @@ def Message processData(Message message) {
 
 - `JsonParserType.LAX` accepts comments, unquoted keys and single quotes. Use it only for
   tolerant input; it can hide malformed data from a partner.
-- `JsonParserType.INDEX_OVERLAY` is the fast default for well-formed input;
-  `CHARACTER_SOURCE` suits very large documents (verify behaviour on your Groovy version).
+- The default parser is `CHAR_BUFFER`. `INDEX_OVERLAY` is recommended for JSON under 2 MB
+  (parsed values may reference the original buffer, so don't cache them). `CHARACTER_SOURCE`
+  uses character windows for JSON over 2 MB with constant performance.
 - `JsonOutput.toJson` with `JsonOutput.prettyPrint` only for debugging. Pretty printing
   increases payload size.
 
@@ -266,8 +267,8 @@ def Message processData(Message message) {
 Scripts can be tested outside the tenant by giving them a fake `Message`. Two common
 approaches:
 
-1. Add the Cloud Integration script API JAR (downloadable from SAP Development Tools,
-   verify the current location) and Apache Camel to a Gradle or Maven project, and build a
+1. Add the Cloud Integration script API JAR (downloadable from the Using Script API
+   section of the Cloud Integration page on SAP Development Tools) and Apache Camel to a Gradle or Maven project, and build a
    `Message` with the SDK classes.
 2. Use a small stub class with the same methods (`getBody`, `setBody`, `getHeaders`,
    `setHeader`, `getProperties`, `setProperty`, `getProperty`) and run the script with

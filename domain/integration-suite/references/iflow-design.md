@@ -32,7 +32,7 @@ Sender adapters start a flow; receiver adapters call out. Common choices:
 | SOAP (SOAP 1.x, SAP RM) | Web services, S/4HANA SOAP APIs, PI/PO migration | SAP RM for reliable messaging with ABAP proxies. WS-Security options |
 | OData (V2/V4) receiver | Calling S/4HANA or other OData APIs | Built-in query wizard, paging, `$batch`. Watch for ETag (`If-Match`) handling |
 | OData sender | Exposing an iFlow as an OData service | Model-driven. Use only when the consumer must have OData |
-| IDoc (sender/receiver) | IDoc over SOAP to and from SAP ERP / S/4HANA | IDoc XML. Sender endpoint `/cxf/...` (verify the path format on your tenant). Partner profile (WE20) and port (WE21) on the backend |
+| IDoc (sender/receiver) | IDoc over SOAP to and from SAP ERP / S/4HANA | IDoc XML. Sender endpoint `/cxf/<address configured in the IDoc sender adapter>`. Partner profile (WE20) and port (WE21) on the backend |
 | RFC (receiver) | Calling remote-enabled function modules on-premise | Needs Cloud Connector plus an RFC destination in BTP. Prefer released APIs in S/4HANA (clean core) |
 | SFTP / FTP | File-based integration | Use the known-hosts file in security material. Configure post-processing (delete, move, keep) and idempotent processing |
 | AS2 | B2B EDI | Message Disposition Notification (MDN), signing and encryption keys in the keystore |
@@ -88,7 +88,7 @@ JMS sender retry settings (per SAP Help "Apply the Retry Pattern with JMS Queue"
 |---|---|
 | Retry Interval | Wait before the first retry (default 1 minute) |
 | Exponential Backoff | Doubles the interval after each failed retry. Recommended |
-| Maximum Retry Interval | Cap for the backoff. Limits differ by queue type and have changed over time (verify current values) |
+| Maximum Retry Interval | Cap for the backoff (Exponential Backoff only). Default 60 min, minimum 10 min. Exclusive queues allow 10 to 180 min, non-exclusive queues 10 to 43200 min (SAP Help) |
 | Dead-Letter Queue | Blocks a message that crashed the worker node twice (e.g. out of memory). It is **not** a business error queue |
 
 There is **no built-in maximum retry count**. Implement one in the exception subprocess:
@@ -105,7 +105,7 @@ Exception Subprocess
 
 Other rules:
 
-- Queues and JMS storage are limited per tenant (verify the limits on your service plan).
+- Queues and JMS storage are limited per tenant: by default 30 queues and 9.3 GB capacity, up to 100 queues and 30 GB by self-service (SAP Help).
   Do not create one queue per message type without need.
 - Use EOIO (exactly once in order) only when the target really needs ordering. It
   serialises processing.
@@ -139,9 +139,10 @@ artifact moves unchanged from DEV to QAS to PRD.
 
 - **MPL (message processing log):** every message gets one. The log level is set per
   deployed artifact in *Monitor → Manage Integration Content*: `None`, `Info` (default),
-  `Debug`, `Trace` (verify which levels your tenant offers).
-- **Trace:** captures the payload at every step, then switches itself back after a short
-  period (verify the duration). Use it only to diagnose, never as permanent logging.
+  `Error`, `Debug`, `Trace`.
+- **Trace:** captures the payload at every step. It switches back after 10 minutes by
+  default. Debug expires after 24 hours in Cloud Foundry; in Neo it is configurable. Use it
+  only to diagnose, never as permanent logging.
 - **Custom header properties** (`addCustomHeaderProperty` in Groovy) make messages
   searchable by business key, such as an order number, without logging the payload.
 - **Alerting:** use SAP Cloud ALM or the Alert Notification service for failed messages.
@@ -179,8 +180,8 @@ collections) or client certificate. Use a dedicated technical user per sender.
 | CTS+ (enhanced Change and Transport System) | Customers who govern all transports through an on-premise ABAP system. Also uses the Content Agent service |
 | MTAR download / manual export-import | Ad hoc. No audit trail, so avoid it for production |
 
-Transport whole packages. Set externalized parameter values per tenant after import. They
-are not part of the transport design-time content (verify for your transport mode).
+Transport whole packages. Configure externalized parameter values on the target tenant after
+the first transport and before deploying. Later transports do not overwrite configured values.
 
 ## 12. Naming Conventions (Suggested)
 

@@ -91,9 +91,9 @@ against SAP Help for your tenant).
 | Aspect | Event Mesh (Integration Suite capability / BTP service) | Advanced Event Mesh (AEM) |
 |---|---|---|
 | Positioning | Simple pub/sub for SAP-to-SAP and side-by-side extensions | Enterprise-grade, distributed broker mesh (Solace-based), multi-region, high volume |
-| Max message size | 1 MB (SAP Help: Event Mesh scope; default plan constraints) | Larger, tier-dependent; a 30 MB figure circulates for higher tiers (verify on the AEM service plan page) |
-| Storage | 2 GB spool across all queues for the Integration Suite capability (SAP Help) | Tier-dependent spool, configurable per queue (verify) |
-| Resource limits | Integration Suite capability: 200 connections, 250 queues, 3000 topic subscriptions (SAP Help) | Sized by broker service class (verify) |
+| Max message size | 1 MB (SAP Help: Event Mesh scope; default plan constraints) | Larger and tier-dependent; SAP release notes add 30 MB Guaranteed messaging for the Broker 1K class (rolling version 10.25.8.3179-20), smaller classes are lower (verify the per-class limit for your broker class) |
+| Storage | 2 GB spool across all queues for the Integration Suite capability (SAP Help) | Tier-dependent spool by broker class (25 GB for broker-100 up to 1000 GB for broker-100k; spooling add-on of +500 GB) (SAP Help data sheet) |
+| Resource limits | Integration Suite capability: 200 connections, 250 queues, 3000 topic subscriptions (SAP Help) | Sized by broker service class, for example 100 to 100,000 client connections (SAP Help data sheet) |
 | Throughput | Default plan: 250 KB/s per subaccount (SAP Help) | Much higher, sized per broker (verify) |
 | Protocols | AMQP 1.0 over WebSocket, MQTT 3.1.1 over WebSocket, REST | Also SMF, JMS, native AMQP/MQTT, REST |
 
@@ -181,8 +181,8 @@ Configuration in `package.json` / `.cdsrc.json`:
 |---|---|
 | `local-messaging`, `file-based-messaging` | Local development and tests |
 | `enterprise-messaging-shared` | SAP Event Mesh via AMQP, shared queue; good default for a single app |
-| `enterprise-messaging` | SAP Event Mesh via webhooks (HTTP); the multitenant option (verify) |
-| `event-mesh`, `event-mesh-shared` | Newer kind names for SAP Event Mesh (check the CAP docs for which one your CAP version expects) |
+| `enterprise-messaging` | SAP Event Mesh over HTTP; incoming messages arrive through a webhook (CAP docs) |
+| `event-mesh`, `event-mesh-shared` | Connect to an Event Mesh instance in SAP Integration Suite (beta): `event-mesh` over HTTP/webhooks, `event-mesh-shared` over AMQP; add with `cds add event-mesh` or `cds add event-mesh-shared` |
 | `advanced-event-mesh` | SAP Integration Suite, advanced event mesh |
 | `event-broker` | SAP Cloud Application Event Hub |
 | `redis-messaging` | Redis pub/sub |

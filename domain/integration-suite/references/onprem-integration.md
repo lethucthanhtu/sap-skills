@@ -31,17 +31,17 @@ services and communication arrangements (see `domain/clean-core/DOMAIN.md`).
 | `BD54` | Define logical systems |
 | `SCC4` | Assign the logical system to the client |
 | `BD64` | Distribution model: which message types flow from which sender to which receiver, with filters; distribute the model to partners |
-| `WE21` | Ports (tRFC port pointing to an SM59 RFC destination, file port, XML-HTTP port) |
+| `WE21` | Ports (XML-HTTP port for Cloud Integration; tRFC port pointing to an SM59 RFC destination for classic ALE / PI only; file port) |
 | `WE20` | Partner profiles: per partner and message type, inbound process code or outbound port, basic type, and "transfer immediately" vs "collect" |
 | `WE30` / `WE31` | IDoc types and segments (custom extensions) |
 | `WE81` / `WE82` | Message types and their link to basic types |
 | `WE42` / `WE41` | Inbound / outbound process codes |
 | `BD87` | Status monitor and reprocessing for ALE messages |
 
-Integration Suite receives and sends IDocs with the IDoc adapter (SOAP over HTTP) from
-Cloud Integration through the Cloud Connector; on the SAP side the port is an XML-HTTP
-or tRFC port depending on the scenario (verify the setup steps for your release on SAP
-Help).
+Cloud Integration receives IDocs via a WE21 XML HTTP port (content type
+`application/x-sap.idoc`, SOAP Protocol checked) pointing to an SM59 type G destination.
+RFC-based IDoc packaging is not supported. Through the Cloud Connector, the IDoc adapter
+(SOAP over HTTP) sends and receives IDocs.
 
 Rules:
 
@@ -61,8 +61,8 @@ Rules:
 | `BD87` | Reprocess IDocs in error or waiting status, grouped by message type |
 | `RBDAPP01` | Background job that posts inbound IDocs in status 64 (and can repost 51 / 66) |
 | `RSEOUT00` | Background job that sends outbound IDocs in status 30 |
-| `RBDMANI2` | Repost inbound IDocs in status 51 in batch (verify parameters for your release) |
-| `SM58` | tRFC errors for IDocs sent through a tRFC port |
+| `RBDMANI2` | Repost inbound IDocs in status 51 or 63 in batch (SAP Help: Error Handling) |
+| `SM58` | tRFC errors for IDocs sent through a tRFC port (classic ALE / PI only, not Cloud Integration) |
 
 Never reprocess a 51 blindly: fix the master data or configuration that caused the error
 first, then repost with `BD87` or `RBDMANI2`.
@@ -121,8 +121,7 @@ Other monitors: `SBGRFCHIST` (unit history), `SBGRFCPERFMON` (performance).
 
 ABAP proxies communicating with Integration Suite usually use the SOAP (WS) protocol via
 SOAMANAGER logical ports, or the XI protocol via the local Integration Engine; choose one
-per landscape and document it (verify the supported adapter options in your Integration
-Suite tenant).
+per landscape and document it (Cloud Integration offers SOAP and XI adapters).
 
 ## 7. Cloud Connector
 
@@ -175,8 +174,9 @@ ENDTRY.
 
 ## 9. PI/PO to Integration Suite migration
 
-SAP Process Orchestration 7.5 mainstream maintenance ends 2027 (verify the current end
-date, including extended maintenance, in the SAP product availability matrix).
+SAP Process Orchestration 7.5 mainstream maintenance ends 31 December 2027; optional
+extended maintenance (separately contracted) runs until 31 December 2030. Plan against 2027
+and confirm in the Product Availability Matrix.
 
 **Migration Assessment** (capability of Integration Suite):
 
