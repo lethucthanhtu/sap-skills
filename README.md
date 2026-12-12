@@ -129,9 +129,9 @@ with a least-privilege user.
 
 ## Install on claude.ai
 
-1. Build the zip: clone the repo or download the
-   **[`main` source zip](https://github.com/lethucthanhtu/sap-skills/archive/refs/heads/main.zip)**,
-   then run `npm run build` (Node.js 22+) → `dist/claude-ai/sap.zip`.
+1. Download **[`sap.zip`](https://github.com/lethucthanhtu/sap-skills/releases/latest/download/sap.zip)**
+   from the latest release. To build it yourself instead, clone the repo and run
+   `npm run build` (Node.js 22+) → `dist/claude-ai/sap.zip`.
 2. On [claude.ai](https://claude.ai), open **Customize → Skills**, click **+ → Create skill →
    Upload files**, and upload `sap.zip`.
 3. Optional, recommended: create a **Project** and paste

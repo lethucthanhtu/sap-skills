@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- README: the claude.ai install now links the `sap.zip` asset of the latest GitHub release;
+  building from source stays as the alternative.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added
