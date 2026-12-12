@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Added
 
 - Claude Code plugin packaging: `.claude-plugin/plugin.json` (skill `sap` loaded from the
@@ -63,3 +65,10 @@ All notable changes to this project are documented here. The format follows
   `..html`, a removed CAP sample repository and a removed tutorial group.
 - Transport RC 8 guidance said to re-import after a fix; it now says to fix a broken object in
   DEV and move it with a follow-up request (found by the quality evals).
+- Accuracy fixes across RAP, ABAP, Integration Suite, S/4HANA migration, functional and
+  platform references (release mapping, SAP Note numbers, API names, dates). The README
+  claude.ai download now points to the `main` source zip and the build step instead of dead
+  CDN links.
+
+[Unreleased]: https://github.com/lethucthanhtu/sap-skills/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/lethucthanhtu/sap-skills/releases/tag/v1.0.0
