@@ -51,6 +51,9 @@ If no MCP server is available, use web search restricted to `help.sap.com`,
 `developers.sap.com`, `community.sap.com`, `api.sap.com`, `cap.cloud.sap`,
 `ui5.sap.com`, `github.com/SAP` and `github.com/SAP-samples`. See `references/resources.md`.
 
+If a private `sap-corpus` MCP server is connected (tools `corpus_search`, `corpus_read`,
+`corpus_docs`), search it first for training-material questions and cite doc and page.
+
 ## 4. Read critically
 
 - **Release match**: help.sap.com pages carry a version selector — quote the version

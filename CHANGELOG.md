@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sap-researcher` may use a private `sap-corpus` MCP server when one is connected, and the
+  research workflow says to search it first for training-material questions. The server is
+  not part of this repository; without it the tool glob matches nothing.
+
 ### Changed
 
 - README: the claude.ai install now links the `sap.zip` asset of the latest GitHub release;
